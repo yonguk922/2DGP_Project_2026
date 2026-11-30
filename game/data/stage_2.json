@@ -1,7 +1,10 @@
 {
  "name": "Stage 2",
- "speed": 220,
- "boss_at": 7000,
+ "theme": "day",
+ "speed": 210,
+ "weapon": 1,
+ "enemy_hp": 1.0,
+ "boss_at": 10400,
  "events": [
   {
    "at": 500,
@@ -12,22 +15,22 @@
    },
    "right": {
     "op": "add",
-    "value": 8
+    "value": 10
    }
   },
   {
-   "at": 1200,
+   "at": 1300,
    "type": "grunts",
    "x": 270,
    "count": 8
   },
   {
-   "at": 1700,
+   "at": 1900,
    "type": "charger",
    "x": 200
   },
   {
-   "at": 2300,
+   "at": 2500,
    "type": "gates",
    "left": {
     "op": "div",
@@ -35,28 +38,35 @@
    },
    "right": {
     "op": "add",
-    "value": 10
+    "value": 12
    }
   },
   {
-   "at": 3000,
+   "at": 3300,
+   "type": "crate",
+   "x": 340,
+   "tier": 2,
+   "hp": 28
+  },
+  {
+   "at": 4000,
    "type": "grunts",
    "x": 190,
-   "count": 5
+   "count": 6
   },
   {
-   "at": 3000,
+   "at": 4000,
    "type": "grunts",
    "x": 350,
-   "count": 5
+   "count": 6
   },
   {
-   "at": 3300,
+   "at": 4300,
    "type": "charger",
    "x": 350
   },
   {
-   "at": 3900,
+   "at": 5000,
    "type": "gates",
    "left": {
     "op": "add",
@@ -68,42 +78,66 @@
    }
   },
   {
-   "at": 4500,
+   "at": 5700,
    "type": "charger",
    "x": 180
   },
   {
-   "at": 4650,
+   "at": 5850,
    "type": "charger",
    "x": 360
-  },
-  {
-   "at": 4900,
-   "type": "grunts",
-   "x": 270,
-   "count": 6
-  },
-  {
-   "at": 5500,
-   "type": "gates",
-   "left": {
-    "op": "add",
-    "value": -15
-   },
-   "right": {
-    "op": "div",
-    "value": 2
-   }
   },
   {
    "at": 6100,
    "type": "grunts",
    "x": 270,
    "count": 8
+  },
+  {
+   "at": 6800,
+   "type": "gates",
+   "left": {
+    "op": "add",
+    "value": -15
+   },
+   "right": {
+    "op": "add",
+    "value": 18
+   }
+  },
+  {
+   "at": 7600,
+   "type": "grunts",
+   "x": 270,
+   "count": 12
+  },
+  {
+   "at": 8300,
+   "type": "gates",
+   "left": {
+    "op": "div",
+    "value": 2
+   },
+   "right": {
+    "op": "add",
+    "value": 18
+   }
+  },
+  {
+   "at": 9000,
+   "type": "charger",
+   "x": 270
+  },
+  {
+   "at": 9200,
+   "type": "grunts",
+   "x": 270,
+   "count": 8
   }
  ],
  "boss": {
-  "hp": 550,
+  "sprite": "boss.png",
+  "hp": 2000,
   "patterns": [
    "slam"
   ],

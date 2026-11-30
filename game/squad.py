@@ -7,16 +7,19 @@ import config
 import fx
 import game_framework
 import game_world
+import save_data
+import sound
 import ui
+import weapons
 from bullet import Bullet
+from soldier import Soldier
 from state_machine import StateMachine, event_is
 
 SHOW_MAX = 100          # 화면에는 최대 100명까지만 그린다
 SPACING = 11.0          # 병사 간격 (해바라기 나선 배치)
-FIRE_INTERVAL = 0.30
-MAX_SHOTS = 12
 MOVE_SPEED = 430.0
 DRAG_SPEED = 1000.0
+MAX_FALLEN = 10         # 한 번에 보여 주는 쓰러지는 병사 수
 
 # 나선(황금각) 배치 좌표를 미리 계산 → 병사 수가 늘면 원이 커진다
 OFFSETS = []
@@ -30,7 +33,7 @@ for _i in range(SHOW_MAX):
 class Run:
     @staticmethod
     def enter(sq, e):
-        sq.anim_fps = 9
+        sq.anim_fps = 10
 
     @staticmethod
     def exit(sq, e):
@@ -68,6 +71,8 @@ class Fight:
 
 
 class Win:
+    DURATION = 2.0
+
     @staticmethod
     def enter(sq, e):
         sq.anim_fps = 12
@@ -79,22 +84,25 @@ class Win:
 
     @staticmethod
     def do(sq):
-        sq.animate()
         sq.state_t += game_framework.frame_time
+        sq.animate()
 
     @staticmethod
     def draw(sq):
-        sq.draw_soldiers(bounce=True)
+        sq.draw_soldiers(bounce=sq.state_t * 9)
 
 
 class Dead:
-    """소멸 연출: 병사들이 사방으로 흩어지며 사라진다."""
-    DURATION = 0.9
+    """소멸 연출: 병사들이 사방으로 쓰러지며 사라진다."""
+    DURATION = 1.2
 
     @staticmethod
     def enter(sq, e):
         sq.state_t = 0.0
         fx.pop(sq.x, sq.y, 'red', 200)
+        for s in sq.soldiers[:30]:
+            fx.fallen(sq.x + s.ox, sq.y + s.oy, sq.weapon_sheet(), spread=2.5)
+        sq.soldiers = []
 
     @staticmethod
     def exit(sq, e):
@@ -103,33 +111,29 @@ class Dead:
     @staticmethod
     def do(sq):
         sq.state_t += game_framework.frame_time
-        sq.frame += 12 * game_framework.frame_time
 
     @staticmethod
     def draw(sq):
-        t = min(1.0, sq.state_t / Dead.DURATION)
-        img = sq.image
-        img.opacify(1 - t)
-        for ox, oy in sq.ghost:
-            k = 1 + 2.2 * t
-            img.clip_draw(int(sq.frame) % 4 * 40, 0, 40, 40, sq.x + ox * k, sq.y + oy * k, 28, 28)
-        img.opacify(1.0)
+        pass
 
 
 class Squad:
-    def __init__(self, n):
-        self.n = n
+    def __init__(self, n, weapon=weapons.PISTOL):
+        self.n = max(1, min(n, config.MAX_SOLDIERS))
+        self.peak = self.n           # 이번 판의 최대 병사 수 (최고 기록용)
+        self.weapon = weapon
         self.x = config.W / 2
         self.y = config.SQUAD_Y
         self.dir = 0                 # 키보드 이동 방향 (-1, 0, 1)
         self.target_x = None         # 마우스 드래그 목표
-        self.frame = 0.0
-        self.anim_fps = 9
+        self.anim_fps = 10
         self.fire_t = 0.0
         self.state_t = 0.0
         self.hurt_t = 0.0
-        self.ghost = []
-        self.image = assets.image('soldier.png')
+        self.hurt_text = None        # 떠 있는 피해 숫자
+        self.fire_rate = save_data.fire_rate()          # 업그레이드: 발사 속도
+        self.damage_mult = save_data.damage_mult()      # 업그레이드: 공격력
+        self.soldiers = [Soldier(*OFFSETS[i], spawn=False) for i in range(self.shown())]
         self.pill = assets.image('pill.png')
         self.sm = StateMachine(self)
         self.sm.start(Run)
@@ -151,7 +155,7 @@ class Squad:
         r = self.radius() * 0.85
         return self.x - r, self.y - r, self.x + r, self.y + r
 
-    def alive_for_gate(self):
+    def is_active(self):
         return self.sm.cur_state in (Run, Fight) and self.n > 0
 
     def is_dead(self):
@@ -161,25 +165,64 @@ class Squad:
         return self.sm.cur_state is Dead and self.state_t >= Dead.DURATION
 
     def win_finished(self):
-        return self.sm.cur_state is Win and self.state_t >= 1.6
+        return self.sm.cur_state is Win and self.state_t >= Win.DURATION
 
-    # ---- 피해 / 사망
+    # ---- 병사 수 변경
+    def set_count(self, n):
+        """게이트 통과 등으로 병사 수를 바꾼다. 0 이하가 되면 전멸."""
+        n = max(0, min(n, config.MAX_SOLDIERS))
+        self.n = n
+        self.peak = max(self.peak, n)
+        if n <= 0:
+            self.kill()
+        else:
+            self.sync()
+
+    def sync(self):
+        """화면에 보이는 병사 객체 수를 실제 병사 수에 맞춘다."""
+        want = self.shown()
+        have = len(self.soldiers)
+        if want > have:
+            self.soldiers += [Soldier(*OFFSETS[i]) for i in range(have, want)]
+        elif want < have:
+            for s in self.soldiers[want:][-MAX_FALLEN:]:
+                fx.fallen(self.x + s.ox, self.y + s.oy, self.weapon_sheet())
+            del self.soldiers[want:]
+
     def take(self, k):
-        if self.sm.cur_state not in (Run, Fight) or k <= 0:
+        """적·보스의 공격으로 병사 k명 감소."""
+        if not self.is_active() or k <= 0:
             return
         k = min(k, self.n)
         fx.pop(self.x, self.y + self.radius() * 0.5, 'blue', 70)
-        fx.float_text(self.x + random.randint(-30, 30), self.y + self.radius() + 20, '−%d' % k, 'red', 30)
-        self.n -= k
+        self.hurt_text = fx.damage_text(self.hurt_text, self.x, self.y + self.radius() + 20, k)
+        sound.play('soldier_lost')
         self.hurt_t = 0.15
-        if self.n <= 0:
-            self.kill()
+        before = len(self.soldiers)
+        self.set_count(self.n - k)
+        if self.n > 0 and before == len(self.soldiers):  # 100명 넘게 남아 있어도 쓰러지는 모습은 보여 준다
+            for s in random.sample(self.soldiers, min(k, 5)):
+                fx.fallen(self.x + s.ox, self.y + s.oy, self.weapon_sheet())
 
     def kill(self):
         self.n = 0
         if self.sm.cur_state in (Run, Fight):
-            self.ghost = list(OFFSETS[:max(6, min(SHOW_MAX, 20))])
+            sound.play('soldier_lost')
             self.sm.handle_event(('ALL_DEAD', 0))      # 즉시 전이 (같은 프레임에 게임오버 연출 시작)
+
+    # ---- 무기
+    def weapon_sheet(self):
+        return weapons.WEAPONS[self.weapon]['sheet']
+
+    def upgrade_weapon(self, tier):
+        if tier <= self.weapon or not self.is_active():
+            return False
+        self.weapon = tier
+        self.fire_t = 0.0
+        sound.play('weapon_up')
+        fx.pop(self.x, self.y, 'white', 240)
+        fx.banner('t_get_mg.png' if tier == weapons.MACHINE_GUN else 't_get_cannon.png', 330, 1.6)
+        return True
 
     # ---- 갱신
     def update(self):
@@ -200,39 +243,38 @@ class Squad:
         self.x = max(config.BRIDGE_L + r * 0.75, min(config.BRIDGE_R - r * 0.75, self.x))
 
     def animate(self):
-        self.frame += self.anim_fps * game_framework.frame_time
+        dt = game_framework.frame_time
+        for s in self.soldiers:
+            s.update(dt, self.anim_fps)
 
     def fire(self):
-        """병사 수에 비례해 앞쪽으로 총알 발사 (발사 수 상한 있음)."""
+        """병사 수에 비례해 앞쪽으로 탄 발사 (발사 수 상한을 넘는 화력은 탄 위력으로)."""
         self.fire_t -= game_framework.frame_time
         if self.fire_t > 0 or self.n <= 0:
             return
-        self.fire_t = FIRE_INTERVAL / self.fire_rate
-        shots = min(1 + self.n // 8, MAX_SHOTS)
-        pts = random.sample(OFFSETS[:self.shown()], min(shots, self.shown()))
-        for ox, oy in pts:
-            b = Bullet(self.x + ox, self.y + oy + 14, self.bullet_damage)
+        w = weapons.WEAPONS[self.weapon]
+        self.fire_t = w['interval'] / self.fire_rate
+        shots, power = weapons.volley(self.weapon, self.n)
+        damage = w['damage'] * power * self.damage_mult
+        shooters = random.sample(self.soldiers, min(shots, len(self.soldiers)))
+        for s in shooters:
+            s.shoot()
+            b = Bullet(self.x + s.ox, self.y + s.oy + 14, damage, self.weapon)
             game_world.add_object(b, 2)
-            game_world.add_collision_pair('bullet:enemy', b, None)
-            game_world.add_collision_pair('bullet:gate', b, None)
-            game_world.add_collision_pair('bullet:boss', b, None)
-
-    fire_rate = 1.0
-    bullet_damage = 1
+            for group in ('bullet:enemy', 'bullet:gate', 'bullet:crate', 'bullet:boss'):
+                game_world.add_collision_pair(group, b, None)
+        sound.play(w['sound'])
 
     # ---- 그리기
-    def draw_soldiers(self, bounce=False):
-        f = int(self.frame) % 4
+    def draw_soldiers(self, bounce=0.0):
+        image = assets.image(self.weapon_sheet())
         flash = self.hurt_t > 0
         if flash:
-            self.image.opacify(0.55)
-        for i in range(self.shown()):
-            ox, oy = OFFSETS[i]
-            if bounce:
-                oy += 6 * math.sin(self.frame * 1.2 + i)
-            self.image.clip_draw(f * 40, 0, 40, 40, self.x + ox, self.y + oy, 28, 28)
+            image.opacify(0.55)
+        for s in sorted(self.soldiers, key=lambda s: -s.oy):      # 뒤(위)쪽 병사부터
+            s.draw(image, self.x, self.y, bounce)
         if flash:
-            self.image.opacify(1.0)
+            image.opacify(1.0)
 
     def draw(self):
         self.sm.draw()

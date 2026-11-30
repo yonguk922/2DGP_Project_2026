@@ -8,7 +8,6 @@ TARGET = 1 / 60
 
 
 def change_mode(mode):
-    global stack
     if stack:
         stack[-1].finish()
         stack.pop()

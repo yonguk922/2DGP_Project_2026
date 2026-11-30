@@ -1,7 +1,7 @@
-"""플레이 화면: 스테이지 데이터에 따라 게이트·적·보스를 생성하고 한 판을 진행한다."""
+"""플레이 화면: 스테이지 데이터에 따라 게이트·적·무기 상자·보스를 생성하고 한 판을 진행한다."""
 from pico2d import (clear_canvas, update_canvas, get_events,
                     SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP,
-                    SDLK_ESCAPE, SDLK_r, SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_d)
+                    SDLK_ESCAPE, SDLK_r, SDLK_m, SDLK_p, SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_d)
 
 import config
 import fx
@@ -9,12 +9,14 @@ import game_framework
 import game_world
 import result_mode
 import save_data
+import sound
 import stage_data
 import title_mode
 import ui
 from boss import Boss
 from bridge import Bridge
-from enemy import KINDS
+from crate import WeaponCrate
+from enemy import KINDS, add_enemy
 from gate import Gate
 from hud import Hud
 from squad import Squad
@@ -28,11 +30,14 @@ event_i = 0
 keys = set()
 dragging = False
 paused = False
+pause_menu = None
 boss_spawned = False
 boss_arrival_sent = False
 boss_dead_sent = False
 
 GATE_LEFT_X, GATE_RIGHT_X = 185, 355
+CLEAR_BONUS = 50            # 클리어 보너스 = 50 × 스테이지 + 남은 병사 보너스
+SURVIVOR_BONUS_MAX = 200
 
 
 def init():
@@ -48,14 +53,16 @@ def init():
     boss = None
     boss_spawned = boss_arrival_sent = boss_dead_sent = False
 
-    game_world.add_object(Bridge(), 0)
-    squad = Squad(save_data.start_soldiers())
+    game_world.add_object(Bridge(cfg.get('theme', 'day')), 0)
+    squad = Squad(save_data.start_soldiers(), cfg.get('weapon', 1))
     game_world.player = squad
     game_world.add_object(squad, 2)
     game_world.add_object(Hud(stage_no, cfg['boss_at']), 4)
     game_world.add_collision_pair('squad:enemy', squad, None)
     game_world.add_collision_pair('squad:ebullet', squad, None)
     game_world.scroll_speed = cfg['speed']
+    fx.banner('t_intro_%d.png' % stage_no, 560, 2.4)
+    sound.music('bgm_run')
 
 
 def finish():
@@ -63,34 +70,82 @@ def finish():
 
 
 # ---------------------------------------------------------------- 입력
+def set_paused(value):
+    global paused, pause_menu, dragging
+    paused = value
+    keys.clear()                      # 일시정지 중에 뗀 키가 눌린 채로 남지 않게
+    dragging = False
+    squad.target_x = None
+    squad.dir = 0
+    if paused:
+        pause_menu = ui.Menu([ui.Button('resume', config.W / 2, 350, label='t_resume.png'),
+                              ui.Button('retry', config.W / 2, 280, label='t_restart.png'),
+                              ui.Button('title', config.W / 2, 210, label='t_totitle.png')])
+        sound.pause_music()
+    else:
+        sound.resume_music()
+
+
 def handle_events():
-    global paused, dragging
     for e in get_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
+        elif e.type == SDL_KEYDOWN and e.key == SDLK_m:
+            sound.toggle_mute()
+        elif paused:
+            if handle_pause(e):
+                return                # 다른 화면으로 넘어갔으면 남은 입력은 버린다
         elif e.type == SDL_KEYDOWN:
-            if paused:
-                if e.key == SDLK_r:
-                    paused = False
-                elif e.key == SDLK_ESCAPE:
-                    game_framework.change_mode(title_mode)
-            elif e.key == SDLK_ESCAPE:
-                paused = True
+            if e.key in (SDLK_ESCAPE, SDLK_p):
+                set_paused(True)
             elif e.key in (SDLK_LEFT, SDLK_a, SDLK_RIGHT, SDLK_d):
                 keys.add(e.key)
+                squad.target_x = None
         elif e.type == SDL_KEYUP:
             keys.discard(e.key)
         elif e.type == SDL_MOUSEBUTTONDOWN:
-            dragging = True
-            squad.target_x = e.x
+            start_drag(e.x)
         elif e.type == SDL_MOUSEMOTION and dragging:
             squad.target_x = e.x
         elif e.type == SDL_MOUSEBUTTONUP:
-            dragging = False
-            squad.target_x = None
-    left = bool(keys & {SDLK_LEFT, SDLK_a})
-    right = bool(keys & {SDLK_RIGHT, SDLK_d})
-    squad.dir = int(right) - int(left)
+            stop_drag()
+    if not paused:
+        left = bool(keys & {SDLK_LEFT, SDLK_a})
+        right = bool(keys & {SDLK_RIGHT, SDLK_d})
+        squad.dir = int(right) - int(left)
+
+
+def start_drag(x):
+    global dragging
+    dragging = True
+    squad.target_x = x
+
+
+def stop_drag():
+    global dragging
+    dragging = False
+    squad.target_x = None
+
+
+def handle_pause(e):
+    """일시정지 메뉴 입력. 화면이 바뀌면 True."""
+    if e.type == SDL_KEYDOWN and e.key in (SDLK_r, SDLK_p):
+        set_paused(False)
+        return False
+    if e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
+        game_framework.change_mode(title_mode)
+        return True
+    choice = pause_menu.handle(e)
+    if choice == 'resume':
+        set_paused(False)
+    elif choice == 'retry':
+        set_paused(False)
+        init()
+        return True
+    elif choice == 'title':
+        game_framework.change_mode(title_mode)
+        return True
+    return False
 
 
 # ---------------------------------------------------------------- 생성
@@ -101,15 +156,10 @@ def spawn_events():
         event_i += 1
 
 
-def add_enemy(e):
-    game_world.add_object(e, 1)
-    game_world.add_collision_pair('bullet:enemy', None, e)
-    game_world.add_collision_pair('squad:enemy', None, e)
-
-
 def spawn(ev):
     y = config.H + 60
     t = ev['type']
+    hp_scale = cfg.get('enemy_hp', 1.0)
     if t == 'gates':
         gl = Gate(GATE_LEFT_X, y, ev['left']['op'], ev['left']['value'])
         gr = Gate(GATE_RIGHT_X, y, ev['right']['op'], ev['right']['value'])
@@ -117,6 +167,10 @@ def spawn(ev):
         for g in (gl, gr):
             game_world.add_object(g, 1)
             game_world.add_collision_pair('bullet:gate', None, g)
+    elif t == 'crate':
+        c = WeaponCrate(ev['x'], y, ev['tier'], ev['hp'])
+        game_world.add_object(c, 1)
+        game_world.add_collision_pair('bullet:crate', None, c)
     elif t == 'grunts':
         count, cx = ev['count'], ev['x']
         per_row = 4
@@ -124,14 +178,27 @@ def spawn(ev):
             row, col = divmod(i, per_row)
             n_in_row = min(per_row, count - row * per_row)
             x = cx + (col - (n_in_row - 1) / 2) * 34
-            add_enemy(KINDS['grunt'](x, y + row * 30))
-    elif t in ('charger', 'shooter'):
-        add_enemy(KINDS[t](ev['x'], y))
+            add_enemy(KINDS['grunt'](x, y + row * 30, hp_scale))
+    elif t in KINDS:
+        add_enemy(KINDS[t](ev['x'], y, hp_scale))
+    else:
+        raise ValueError('알 수 없는 스테이지 이벤트: %s' % t)
+
+
+def spawn_boss():
+    global boss
+    boss = Boss(cfg['boss'])
+    game_world.boss = boss
+    game_world.add_object(boss, 3)
+    game_world.add_collision_pair('bullet:boss', None, boss)
+    fx.banner('t_boss_final.png' if boss.final else 't_boss.png', 400)
+    sound.music('bgm_boss')
+    sound.play('warning')
 
 
 # ---------------------------------------------------------------- 갱신
 def update():
-    global boss, boss_spawned, boss_arrival_sent, boss_dead_sent
+    global boss_spawned, boss_arrival_sent, boss_dead_sent
     if paused:
         return
     dt = game_framework.frame_time
@@ -140,11 +207,7 @@ def update():
 
     if not boss_spawned and game_world.distance >= cfg['boss_at']:
         boss_spawned = True
-        boss = Boss(cfg['boss'])
-        game_world.boss = boss
-        game_world.add_object(boss, 3)
-        game_world.add_collision_pair('bullet:boss', None, boss)
-        fx.banner('t_boss.png', 560)
+        spawn_boss()
 
     game_world.update()
     game_world.handle_collisions()
@@ -153,24 +216,45 @@ def update():
         boss_arrival_sent = True
         game_world.scroll_speed = 0.0                      # 보스전: 스크롤 정지
         squad.sm.add_event(('BOSS_ARRIVED', 0))
-    if boss and boss.is_dying() and not boss_dead_sent:
+    if boss and boss.is_dying() and not boss_dead_sent and not squad.is_dead():
         boss_dead_sent = True
         squad.sm.add_event(('BOSS_DEAD', 0))
+        clear_leftovers()
+        sound.music(None)
+        sound.play('clear')
 
     if squad.dead_finished():
-        coins = game_world.stats['coins']
-        result_mode.setup('gameover', stage_no, 0, coins)
-        game_framework.change_mode(result_mode)
+        end_stage(False)
     elif squad.win_finished():
-        coins = game_world.stats['coins'] + squad.n + 50 * stage_no
-        result_mode.setup('clear', stage_no, squad.n, coins)
-        game_framework.change_mode(result_mode)
+        end_stage(True)
+
+
+def clear_leftovers():
+    """보스를 쓰러뜨리면 남은 졸개와 적 탄은 사라진다."""
+    for o in list(game_world.objects_in(1)):
+        if getattr(o, 'is_enemy', False):
+            fx.pop(o.x, o.y, 'white', 60)
+            game_world.remove_object(o)
+    for o in list(game_world.objects_in(2)):
+        if o.__class__.__name__ == 'EnemyBullet':
+            game_world.remove_object(o)
+
+
+def end_stage(cleared):
+    coins = game_world.stats['coins']
+    if cleared:
+        coins += CLEAR_BONUS * stage_no + min(squad.n, SURVIVOR_BONUS_MAX)
+    result_mode.setup('clear' if cleared else 'gameover', stage_no, squad.n, coins,
+                      squad.peak, game_world.stats['kills'])
+    game_framework.change_mode(result_mode)
 
 
 def draw():
     clear_canvas()
     game_world.render()
     if paused:
-        ui.draw_img('px_black.png', config.W / 2, config.H / 2, config.W, config.H, alpha=0.6)
-        ui.draw_img('t_pause.png', config.W / 2, config.H / 2)
+        ui.draw_img('px_black.png', config.W / 2, config.H / 2, config.W, config.H, alpha=0.65)
+        ui.draw_img('t_pause.png', config.W / 2, 470)
+        pause_menu.draw()
+        ui.draw_img('t_pause_help.png', config.W / 2, 36)
     update_canvas()

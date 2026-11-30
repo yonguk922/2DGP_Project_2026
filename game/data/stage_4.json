@@ -1,0 +1,177 @@
+{
+ "name": "Stage 4",
+ "theme": "sunset",
+ "speed": 220,
+ "weapon": 2,
+ "enemy_hp": 1.6,
+ "boss_at": 11800,
+ "events": [
+  {
+   "at": 500,
+   "type": "gates",
+   "left": {
+    "op": "add",
+    "value": 15
+   },
+   "right": {
+    "op": "add",
+    "value": -8
+   }
+  },
+  {
+   "at": 1300,
+   "type": "shield",
+   "x": 180
+  },
+  {
+   "at": 1500,
+   "type": "grunts",
+   "x": 340,
+   "count": 8
+  },
+  {
+   "at": 2300,
+   "type": "gates",
+   "left": {
+    "op": "mul",
+    "value": 2
+   },
+   "right": {
+    "op": "add",
+    "value": 20
+   }
+  },
+  {
+   "at": 3100,
+   "type": "shield",
+   "x": 360
+  },
+  {
+   "at": 3300,
+   "type": "shooter",
+   "x": 125
+  },
+  {
+   "at": 4100,
+   "type": "gates",
+   "left": {
+    "op": "add",
+    "value": -25
+   },
+   "right": {
+    "op": "div",
+    "value": 2
+   }
+  },
+  {
+   "at": 4800,
+   "type": "charger",
+   "x": 190
+  },
+  {
+   "at": 4900,
+   "type": "charger",
+   "x": 350
+  },
+  {
+   "at": 5100,
+   "type": "grunts",
+   "x": 270,
+   "count": 12
+  },
+  {
+   "at": 5900,
+   "type": "gates",
+   "left": {
+    "op": "add",
+    "value": 15
+   },
+   "right": {
+    "op": "add",
+    "value": 25
+   }
+  },
+  {
+   "at": 6700,
+   "type": "crate",
+   "x": 340,
+   "tier": 3,
+   "hp": 55
+  },
+  {
+   "at": 7500,
+   "type": "shield",
+   "x": 180
+  },
+  {
+   "at": 7650,
+   "type": "shield",
+   "x": 360
+  },
+  {
+   "at": 7900,
+   "type": "grunts",
+   "x": 270,
+   "count": 12
+  },
+  {
+   "at": 8700,
+   "type": "gates",
+   "left": {
+    "op": "div",
+    "value": 2
+   },
+   "right": {
+    "op": "add",
+    "value": -15
+   }
+  },
+  {
+   "at": 9300,
+   "type": "shooter",
+   "x": 125
+  },
+  {
+   "at": 9300,
+   "type": "shooter",
+   "x": 415
+  },
+  {
+   "at": 9500,
+   "type": "shield",
+   "x": 270
+  },
+  {
+   "at": 10400,
+   "type": "gates",
+   "left": {
+    "op": "add",
+    "value": -20
+   },
+   "right": {
+    "op": "add",
+    "value": 25
+   }
+  },
+  {
+   "at": 11000,
+   "type": "grunts",
+   "x": 270,
+   "count": 12
+  }
+ ],
+ "boss": {
+  "sprite": "boss_green.png",
+  "hp": 6000,
+  "patterns": [
+   "slam",
+   "summon"
+  ],
+  "cooldown": 1.1,
+  "slam_base": 12,
+  "slam_ratio": 0.15,
+  "summon": [
+   "grunt"
+  ]
+ }
+}

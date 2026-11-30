@@ -1,95 +1,123 @@
-"""결과 화면: 스테이지 클리어 / 게임 오버 / 최종 클리어."""
+"""결과 화면: 스테이지 클리어 / 게임 오버."""
 from pico2d import (clear_canvas, update_canvas, get_events,
-                    SDL_QUIT, SDL_KEYDOWN, SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_RETURN)
+                    SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_m)
 
-import assets
 import config
 import game_framework
 import game_world
 import save_data
+import sound
 import ui
+
+INPUT_DELAY = 0.6       # 플레이 중에 누르던 입력으로 바로 넘어가지 않도록 잠시 대기
 
 kind = 'gameover'
 stage = 1
 remaining = 0
 coins = 0
-best = 0
+peak = 0
+kills = 0
 new_record = False
-LAST_STAGE = 3
+menu = None
+t = 0.0
 
 
-def setup(k, stage_no, remain, earned):
+def setup(k, stage_no, remain, earned, peak_soldiers, kill_count):
     """저장 데이터를 갱신하고 표시할 값을 정해 둔다."""
-    global kind, stage, remaining, coins, best, new_record
+    global kind, stage, remaining, coins, peak, kills, new_record
     kind, stage, remaining, coins = k, stage_no, remain, earned
-    d = save_data.data
-    d['coins'] += coins
-    new_record = remain > d['best_soldiers']
-    if new_record:
-        d['best_soldiers'] = remain
-    if k == 'clear':
-        d['cleared_stage'] = max(d['cleared_stage'], stage_no)
-    best = d['best_soldiers']
-    save_data.save()
+    peak, kills = peak_soldiers, kill_count
+    new_record = save_data.record_result(stage_no, k == 'clear', peak_soldiers, earned)
 
 
 def init():
-    pass
+    global menu, t
+    t = 0.0
+    cx = config.W / 2
+    if kind != 'clear':
+        buttons = [ui.Button('retry', cx, 230, label='t_retry.png'),
+                   ui.Button('upgrade', cx, 160, label='t_menu_upgrade.png'),
+                   ui.Button('title', cx, 90, label='t_totitle.png')]
+        sound.music(None)
+        sound.play('fail')
+    elif stage < config.LAST_STAGE:
+        buttons = [ui.Button('upgrade', cx, 230, label='t_up_and_next.png'),
+                   ui.Button('next', cx, 160, label='t_next.png'),
+                   ui.Button('title', cx, 90, label='t_totitle.png')]
+    else:
+        buttons = [ui.Button('ending', cx, 180, label='t_ending.png')]
+    menu = ui.Menu(buttons)
 
 
 def finish():
     pass
 
 
-def next_action():
+def run_choice(choice):
     import play_mode
-    import title_mode
-    if kind == 'clear' and stage < LAST_STAGE:
-        play_mode.stage_no = stage + 1
+    if choice in ('retry', 'next'):
+        play_mode.stage_no = stage if choice == 'retry' else stage + 1
         game_framework.change_mode(play_mode)
-    elif kind == 'clear':
-        game_framework.change_mode(title_mode)
+    elif choice == 'upgrade':
+        import upgrade_mode
+        if kind == 'clear':
+            upgrade_mode.setup(stage + 1)
+        else:
+            upgrade_mode.setup(stage, retry=True)
+        game_framework.change_mode(upgrade_mode)
+    elif choice == 'ending':
+        import ending_mode
+        game_framework.change_mode(ending_mode)
     else:
-        play_mode.stage_no = stage
-        game_framework.change_mode(play_mode)
+        import title_mode
+        game_framework.change_mode(title_mode)
 
 
 def handle_events():
-    import title_mode
     for e in get_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
-        elif e.type == SDL_KEYDOWN:
-            if e.key == SDLK_RETURN:
-                next_action()
-            elif e.key == SDLK_ESCAPE:
-                game_framework.change_mode(title_mode)
-        elif e.type == SDL_MOUSEBUTTONDOWN:
-            next_action()
+        elif e.type == SDL_KEYDOWN and e.key == SDLK_m:
+            sound.toggle_mute()
+        elif t < INPUT_DELAY:
+            continue
+        elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
+            run_choice('title')
+            return
+        else:
+            choice = menu.handle(e)
+            if choice:
+                run_choice(choice)
+                return
 
 
 def update():
-    pass
+    global t
+    t += game_framework.frame_time
 
 
 def draw():
     W, H = config.W, config.H
     clear_canvas()
     game_world.render()                       # 마지막 장면을 배경으로 남겨 둔다
-    ui.draw_img('px_black.png', W / 2, H / 2, W, H, alpha=0.65)
+    ui.draw_img('px_black.png', W / 2, H / 2, W, H, alpha=0.72)
     if kind == 'clear':
-        ui.draw_img('t_allclear.png' if stage >= LAST_STAGE else 't_clear.png', W / 2, 640)
+        ui.draw_img('t_allclear.png' if stage >= config.LAST_STAGE else 't_clear.png', W / 2, 660)
     else:
-        ui.draw_img('t_gameover.png', W / 2, 640)
-    ui.draw_img('t_label_soldier.png', 170, 500)
-    ui.text(str(remaining), 370, 500, 40, 'white', align='left')
-    ui.draw_img('t_label_coin.png', 170, 440)
-    ui.draw_img('coin.png', 330, 440)
-    ui.text('+%d' % coins, 350, 440, 40, 'yellow', align='left')
-    ui.draw_img('t_label_best.png', 170, 380)
-    ui.text(str(best), 370, 380, 40, 'white', align='left')
-    if kind == 'clear':
-        ui.draw_img('t_next.png' if stage < LAST_STAGE else 't_totitle.png', W / 2, 240)
-    else:
-        ui.draw_img('t_retry.png', W / 2, 240)
+        ui.draw_img('t_gameover.png', W / 2, 660)
+    rows = (('t_label_soldier.png', str(remaining), 'white'),
+            ('t_label_peak.png', str(peak), 'white'),
+            ('t_label_kills.png', str(kills), 'white'),
+            ('t_label_coin.png', '+%d' % coins, 'yellow'),
+            ('t_label_best.png', str(save_data.data['best_soldiers']), 'white'))
+    for i, (label, value, color) in enumerate(rows):
+        y = 565 - i * 50
+        ui.draw_img(label, 180, y)
+        ui.text(value, 350, y, 36, color, align='left')
+        if label == 't_label_coin.png':
+            ui.draw_img('coin.png', 322, y)
+    if new_record:
+        ui.draw_img('t_new_record.png', W / 2, 305)
+    if t >= INPUT_DELAY:
+        menu.draw()
     update_canvas()

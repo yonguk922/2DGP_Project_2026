@@ -2,8 +2,8 @@
  "name": "Stage 6",
  "theme": "night",
  "speed": 240,
- "weapon": 2,
- "enemy_hp": 2.4,
+ "enemy_hp": 2.0,
+ "hp_ramp": 18.0,
  "boss_at": 13600,
  "events": [
   {
@@ -33,13 +33,13 @@
   {
    "at": 1700,
    "type": "splitter",
-   "x": 270
+   "x": 540
   },
   {
    "at": 1900,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   },
   {
    "at": 2700,
@@ -56,22 +56,22 @@
   {
    "at": 3400,
    "type": "shooter",
-   "x": 125
+   "x": 190
   },
   {
    "at": 3400,
    "type": "shooter",
-   "x": 415
+   "x": 890
   },
   {
    "at": 3700,
    "type": "splitter",
-   "x": 190
+   "x": 360
   },
   {
    "at": 3900,
    "type": "charger",
-   "x": 350
+   "x": 720
   },
   {
    "at": 4700,
@@ -88,24 +88,24 @@
   {
    "at": 5400,
    "type": "shield",
-   "x": 270
+   "x": 540
   },
   {
    "at": 5700,
    "type": "bomber",
-   "x": 170
+   "x": 250
   },
   {
    "at": 5700,
    "type": "bomber",
-   "x": 370
+   "x": 830
   },
   {
    "at": 6500,
    "type": "crate",
-   "x": 270,
-   "tier": 3,
-   "hp": 60
+   "x": 540,
+   "bonus": 500,
+   "hp": 120
   },
   {
    "at": 7300,
@@ -134,40 +134,46 @@
   {
    "at": 8400,
    "type": "splitter",
-   "x": 180
+   "x": 360
   },
   {
    "at": 8500,
    "type": "splitter",
-   "x": 360
+   "x": 720
   },
   {
    "at": 8800,
    "type": "grunts",
-   "x": 270,
-   "count": 16
+   "x": 360,
+   "count": 24
+  },
+  {
+   "at": 8800,
+   "type": "grunts",
+   "x": 720,
+   "count": 24
   },
   {
    "at": 9500,
    "type": "shield",
-   "x": 180
+   "x": 360
   },
   {
    "at": 9600,
    "type": "shield",
-   "x": 360
+   "x": 720
   },
   {
    "at": 9800,
    "type": "shooter",
-   "x": 125
+   "x": 190
   },
   {
    "at": 10500,
    "type": "gates",
    "left": {
-    "op": "add",
-    "value": 20
+    "op": "mul",
+    "value": 2
    },
    "right": {
     "op": "add",
@@ -177,22 +183,22 @@
   {
    "at": 11100,
    "type": "charger",
-   "x": 200
+   "x": 360
   },
   {
    "at": 11200,
    "type": "charger",
-   "x": 340
+   "x": 720
   },
   {
    "at": 11400,
    "type": "bomber",
-   "x": 270
+   "x": 540
   },
   {
    "at": 11700,
    "type": "splitter",
-   "x": 270
+   "x": 540
   },
   {
    "at": 12500,
@@ -202,15 +208,16 @@
     "value": 30
    },
    "right": {
-    "op": "add",
-    "value": -30
+    "op": "div",
+    "value": 2
    }
   }
  ],
  "boss": {
   "sprite": "boss_final.png",
   "final": true,
-  "hp": 14000,
+  "hp": 350000,
+  "hp_per_soldier": 24,
   "patterns": [
    "slam",
    "fan",
@@ -219,7 +226,7 @@
   "cooldown": 1.0,
   "slam_base": 12,
   "slam_ratio": 0.16,
-  "fan_count": 9,
+  "fan_count": 7,
   "summon": [
    "grunt",
    "charger",

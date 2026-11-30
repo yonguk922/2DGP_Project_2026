@@ -11,7 +11,6 @@ import game_world
 import save_data
 import sound
 import ui
-import weapons
 
 t = 0.0
 menu = None
@@ -102,28 +101,30 @@ def draw():
     ui.draw_img('t_title.png', W / 2, 710)
     ui.draw_img('t_sub.png', W / 2, 615)
 
-    # 달리는 병사 장식: 권총 → 기관총 → 전차포
+    # 합체 안내: 일반 병사 → 기관총병 → 로봇
     f = int(t * 9) % 4
-    for i, tier in enumerate((weapons.PISTOL, weapons.MACHINE_GUN, weapons.CANNON)):
-        sheet = assets.image(weapons.WEAPONS[tier]['sheet'])
-        cx = W / 2 + (i - 1) * 140
-        for k, (dx, dy) in enumerate(((0, 22), (-26, -4), (26, -4), (0, -28))):
-            sheet.clip_draw(((f + k) % 4) * 40, 0, 40, 40, cx + dx, 505 + dy, 38, 38)
-        if i < 2:
-            ui.draw_img('arrow.png', cx + 70, 505)
-    ui.draw_img('t_next_stage.png', 244, 410)
-    ui.text(str(save_data.next_stage()), 344, 410, 28, 'yellow')
+    squad = assets.image('soldier.png')
+    for k, (dx, dy) in enumerate(((0, 22), (-26, -4), (26, -4), (0, -28))):
+        squad.clip_draw(((f + k) % 4) * 40, 0, 40, 40, W / 2 - 220 + dx, 515 + dy, 38, 38)
+    assets.image('soldier_mg.png').clip_draw(f * 40, 0, 40, 40, W / 2, 515, 64, 64)
+    assets.image('robot.png').clip_draw(f * 96, 0, 96, 96, W / 2 + 220, 515, 104, 104)
+    for dx in (-110, 110):
+        ui.draw_img('arrow.png', W / 2 + dx, 515)
+    ui.draw_img('t_merge_help.png', W / 2, 450)
+    ui.draw_img('t_next_stage.png', W / 2 - 26, 405)
+    ui.text(str(save_data.next_stage()), W / 2 + 74, 405, 28, 'yellow')
 
     menu.draw()
 
-    d = save_data.data
-    ui.draw_img('t_label_coins_have.png', 78, 102)
-    ui.draw_img('coin.png', 132, 102)
-    ui.text(str(d['coins']), 148, 102, 22, 'yellow', align='left')
-    ui.draw_img('t_label_best.png', 278, 102)
-    ui.text(str(d['best_soldiers']), 326, 102, 22, 'white', align='left')
-    ui.draw_img('t_label_cleared.png', 440, 102)
-    ui.text('%d/%d' % (d['cleared_stage'], config.LAST_STAGE), 482, 102, 22, 'white', align='left')
+    d = save_data.game_state()
+    ox = config.UI_X
+    ui.draw_img('t_label_coins_have.png', ox + 62, 102)
+    ui.draw_img('coin.png', ox + 118, 102)
+    ui.text(str(d.coins), ox + 134, 102, 22, 'yellow', align='left')
+    ui.draw_img('t_label_best.png', ox + 270, 102)
+    ui.text(str(d.best_soldiers), ox + 322, 102, 22, 'white', align='left')
+    ui.draw_img('t_label_cleared.png', ox + 452, 102)
+    ui.text('%d/%d' % (d.cleared_stage, config.LAST_STAGE), ox + 492, 102, 22, 'white', align='left')
 
     if done_t > 0:
         ui.draw_img('t_reset_done.png', W / 2, 58)
@@ -132,6 +133,6 @@ def draw():
     else:
         ui.draw_img('t_reset.png', W / 2, 58)
     ui.draw_img('t_help.png', W / 2, 24)
-    if d['muted']:
+    if d.muted:
         ui.draw_img('t_muted.png', W - 46, H - 20)
     update_canvas()

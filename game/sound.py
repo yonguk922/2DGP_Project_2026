@@ -14,7 +14,7 @@ BGM_VOLUME = 40
 SFX = {
     'shot_pistol': (14, 0.12),
     'shot_mg': (12, 0.10),
-    'shot_cannon': (38, 0.25),
+    'laser': (30, 0.20),
     'explosion': (40, 0.12),
     'gate_up': (80, 0.05),
     'gate_down': (80, 0.05),
@@ -60,7 +60,7 @@ def init():
 
 
 def play(name):
-    if not enabled or save_data.data.get('muted'):
+    if not enabled or save_data.game_state().muted:
         return
     now = time.time()
     if now - _last.get(name, 0.0) < SFX[name][1]:
@@ -85,7 +85,7 @@ def _apply_music():
     from sdl2.sdlmixer import Mix_HaltMusic, Mix_ResumeMusic
     Mix_HaltMusic()
     Mix_ResumeMusic()
-    if _current and not save_data.data.get('muted'):
+    if _current and not save_data.game_state().muted:
         m = _bgm[_current]
         m.set_volume(BGM_VOLUME)
         m.repeat_play()
@@ -108,9 +108,10 @@ def resume_music():
 
 
 def toggle_mute():
-    save_data.data['muted'] = not save_data.data.get('muted')
+    state = save_data.game_state()
+    state.muted = not state.muted
     save_data.save()
-    if enabled and save_data.data['muted']:
+    if enabled and state.muted:
         from sdl2.sdlmixer import Mix_HaltChannel
         Mix_HaltChannel(-1)
     _apply_music()

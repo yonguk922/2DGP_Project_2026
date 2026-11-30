@@ -1,26 +1,21 @@
-"""병사의 탄(권총탄·기관총탄·전차포탄) / 적의 탄."""
-import math
-
+"""병사의 탄(권총탄·기관총탄) / 적의 탄."""
 import assets
 import config
-import fx
 import game_framework
 import game_world
-import sound
-import weapons
+import units
 
 
 class Bullet:
     """병사가 쏘는 탄. 위로 날아가며 적·게이트·상자·보스에 맞으면 사라진다."""
+    gate_power = 1          # 게이트·상자에 맞았을 때 올리는 값
 
-    def __init__(self, x, y, damage=1.0, tier=weapons.PISTOL):
-        w = weapons.WEAPONS[tier]
+    def __init__(self, x, y, damage=1.0, kind=units.NORMAL):
+        info = units.UNITS[kind]
         self.x, self.y = x, y
-        self.vy = w['speed']
+        self.vy = info['speed']
         self.damage = damage
-        self.gate_power = w['gate_power']
-        self.splash = w['splash']
-        self.image = assets.image(w['bullet'])
+        self.image = assets.image(info['bullet'])
 
     def update(self):
         self.y += self.vy * game_framework.frame_time
@@ -31,24 +26,11 @@ class Bullet:
         self.image.draw(self.x, self.y)
 
     def get_bb(self):
-        r = 8 if self.splash else 5
-        return self.x - r, self.y - r, self.x + r, self.y + r + 3
-
-    def explode(self, direct_hit):
-        """전차포: 맞은 지점 주변의 다른 적에게도 피해."""
-        fx.pop(self.x, self.y, 'white', self.splash * 1.4)
-        sound.play('explosion')
-        for o in list(game_world.objects_in(1)):
-            if o is direct_hit or not getattr(o, 'is_enemy', False) or o._removed:
-                continue
-            if math.hypot(o.x - self.x, o.y - self.y) <= self.splash:
-                o.hurt(self.damage * weapons.SPLASH_RATIO)
+        return self.x - 5, self.y - 6, self.x + 5, self.y + 8
 
     def handle_collision(self, group, other):
         if group in ('bullet:enemy', 'bullet:gate', 'bullet:crate', 'bullet:boss'):
             game_world.remove_object(self)
-            if self.splash:
-                self.explode(other)
 
 
 class EnemyBullet:
@@ -68,7 +50,7 @@ class EnemyBullet:
             game_world.remove_object(self)
 
     def draw(self):
-        self.image.draw(self.x, self.y, 20, 20)
+        self.image.draw(self.x, self.y, 22, 22)
 
     def get_bb(self):
         return self.x - 7, self.y - 7, self.x + 7, self.y + 7

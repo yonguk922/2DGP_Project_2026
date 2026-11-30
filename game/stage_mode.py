@@ -21,7 +21,7 @@ def init():
     buttons = []
     for n in range(1, config.LAST_STAGE + 1):
         row, col = divmod(n - 1, 2)
-        buttons.append(ui.Button(n, 160 + col * 220, 600 - row * 130, 180, 104,
+        buttons.append(ui.Button(n, config.UI_X + 160 + col * 220, 600 - row * 130, 180, 104,
                                  enabled=save_data.stage_unlocked(n)))
     buttons.append(ui.Button('back', config.W / 2, 100, 220, 52, label='t_back.png'))
     themes = {n: stage_data.load(n).get('theme', 'day') for n in range(1, config.LAST_STAGE + 1)}
@@ -71,7 +71,7 @@ def draw():
         ui.text(str(b.key), b.x, b.y + 8, 52, 'white', alpha=1.0 if b.enabled else 0.3)
         if not b.enabled:
             ui.draw_img('t_locked.png', b.x, b.y - 30)
-        elif b.key <= save_data.data['cleared_stage']:
+        elif b.key <= save_data.game_state().cleared_stage:
             ui.draw_img('t_cleared_mark.png', b.x, b.y - 30)
     if n != 'back':
         ui.draw_img('t_intro_%d.png' % n, W / 2, 205)

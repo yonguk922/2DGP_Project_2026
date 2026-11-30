@@ -42,7 +42,7 @@ def finish():
 
 
 def can_buy(key):
-    return save_data.level(key) < save_data.MAX_LEVEL and save_data.data['coins'] >= save_data.upgrade_cost(key)
+    return save_data.level(key) < save_data.MAX_LEVEL and save_data.game_state().coins >= save_data.upgrade_cost(key)
 
 
 def buy(key):
@@ -99,24 +99,25 @@ def draw():
     bridge.draw_scrolling('sunset', game_world.distance)
     ui.draw_img('px_black.png', W / 2, H / 2, W, H, alpha=0.65)
     ui.draw_img('t_h_upgrade.png', W / 2, 735)
-    ui.draw_img('t_label_coins_have.png', 205, 665)
-    ui.draw_img('coin.png', 268, 665)
-    ui.text(str(save_data.data['coins']), 286, 665, 32, 'yellow', align='left')
+    ui.draw_img('t_label_coins_have.png', config.UI_X + 205, 665)
+    ui.draw_img('coin.png', config.UI_X + 268, 665)
+    ui.text(str(save_data.game_state().coins), config.UI_X + 286, 665, 32, 'yellow', align='left')
 
     menu.draw()
     for key in save_data.UPGRADES:
         y = CARD_Y[key]
-        ui.draw_img('t_up_%s.png' % key, 150, y + 28)
-        ui.text(value_text(key), 462, y + 28, 32, 'white', align='right')
+        ox = config.UI_X
+        ui.draw_img('t_up_%s.png' % key, ox + 150, y + 28)
+        ui.text(value_text(key), ox + 462, y + 28, 32, 'white', align='right')
         lv = save_data.level(key)
         for i in range(save_data.MAX_LEVEL):
-            ui.draw_img('pip_on.png' if i < lv else 'pip_off.png', 62 + i * 36, y - 24)
+            ui.draw_img('pip_on.png' if i < lv else 'pip_off.png', ox + 62 + i * 36, y - 24)
         if lv >= save_data.MAX_LEVEL:
-            ui.draw_img('t_maxlv.png', 420, y - 24)
+            ui.draw_img('t_maxlv.png', ox + 420, y - 24)
         else:
-            ui.draw_img('t_label_cost.png', 340, y - 24)
-            ui.draw_img('coin.png', 386, y - 24)
-            ui.text(str(save_data.upgrade_cost(key)), 404, y - 24, 28,
+            ui.draw_img('t_label_cost.png', ox + 340, y - 24)
+            ui.draw_img('coin.png', ox + 386, y - 24)
+            ui.text(str(save_data.upgrade_cost(key)), ox + 404, y - 24, 28,
                     'yellow' if can_buy(key) else 'red', align='left')
     ui.draw_img('t_up_help.png', W / 2, 26)
     update_canvas()

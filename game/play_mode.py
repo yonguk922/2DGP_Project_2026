@@ -1,4 +1,4 @@
-"""플레이 화면: 스테이지 데이터에 따라 게이트·적·무기 상자·보스를 생성하고 한 판을 진행한다."""
+"""플레이 화면: 스테이지 데이터에 따라 게이트·적·보급 상자·보스를 생성하고 한 판을 진행한다."""
 from pico2d import (clear_canvas, update_canvas, get_events,
                     SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP,
                     SDLK_ESCAPE, SDLK_r, SDLK_m, SDLK_p, SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_d)
@@ -15,7 +15,7 @@ import title_mode
 import ui
 from boss import Boss
 from bridge import Bridge
-from crate import WeaponCrate
+from crate import SupplyCrate
 from enemy import KINDS, add_enemy
 from gate import Gate
 from hud import Hud
@@ -35,9 +35,9 @@ boss_spawned = False
 boss_arrival_sent = False
 boss_dead_sent = False
 
-GATE_LEFT_X, GATE_RIGHT_X = 185, 355
-CLEAR_BONUS = 50            # 클리어 보너스 = 50 × 스테이지 + 남은 병사 보너스
-SURVIVOR_BONUS_MAX = 200
+GATE_LEFT_X, GATE_RIGHT_X = config.CENTER_X - 200, config.CENTER_X + 200
+CLEAR_BONUS = 50            # 클리어 보너스 = 50 × 스테이지 + 남은 병사 10명당 1코인
+SURVIVOR_BONUS_MAX = 300
 
 
 def init():
@@ -54,7 +54,7 @@ def init():
     boss_spawned = boss_arrival_sent = boss_dead_sent = False
 
     game_world.add_object(Bridge(cfg.get('theme', 'day')), 0)
-    squad = Squad(save_data.start_soldiers(), cfg.get('weapon', 1))
+    squad = Squad(save_data.start_soldiers())
     game_world.player = squad
     game_world.add_object(squad, 2)
     game_world.add_object(Hud(stage_no, cfg['boss_at']), 4)
@@ -159,7 +159,7 @@ def spawn_events():
 def spawn(ev):
     y = config.H + 60
     t = ev['type']
-    hp_scale = cfg.get('enemy_hp', 1.0)
+    hp_scale = enemy_hp_scale()
     if t == 'gates':
         gl = Gate(GATE_LEFT_X, y, ev['left']['op'], ev['left']['value'])
         gr = Gate(GATE_RIGHT_X, y, ev['right']['op'], ev['right']['value'])
@@ -168,16 +168,16 @@ def spawn(ev):
             game_world.add_object(g, 1)
             game_world.add_collision_pair('bullet:gate', None, g)
     elif t == 'crate':
-        c = WeaponCrate(ev['x'], y, ev['tier'], ev['hp'])
+        c = SupplyCrate(ev['x'], y, ev['bonus'], ev['hp'])
         game_world.add_object(c, 1)
         game_world.add_collision_pair('bullet:crate', None, c)
     elif t == 'grunts':
         count, cx = ev['count'], ev['x']
-        per_row = 4
+        per_row = 8
         for i in range(count):
             row, col = divmod(i, per_row)
             n_in_row = min(per_row, count - row * per_row)
-            x = cx + (col - (n_in_row - 1) / 2) * 34
+            x = cx + (col - (n_in_row - 1) / 2) * 36
             add_enemy(KINDS['grunt'](x, y + row * 30, hp_scale))
     elif t in KINDS:
         add_enemy(KINDS[t](ev['x'], y, hp_scale))
@@ -185,9 +185,22 @@ def spawn(ev):
         raise ValueError('알 수 없는 스테이지 이벤트: %s' % t)
 
 
+def enemy_hp_scale():
+    """적 체력 배율: 부대가 커지는 만큼 스테이지 뒤쪽으로 갈수록 단단해진다."""
+    progress = min(1.0, game_world.distance / cfg['boss_at'])
+    return cfg.get('enemy_hp', 1.0) * (1.0 + cfg.get('hp_ramp', 0.0) * progress)
+
+
+def boss_hp():
+    """보스 체력: 스테이지의 최소 체력과, 등장할 때의 병사 수에 비례한 값 중 큰 쪽.
+    (부대를 아무리 크게 불려도 보스전이 순식간에 끝나지 않게)"""
+    info = cfg['boss']
+    return max(info['hp'], squad.n * info.get('hp_per_soldier', 0))
+
+
 def spawn_boss():
     global boss
-    boss = Boss(cfg['boss'])
+    boss = Boss(dict(cfg['boss'], hp=boss_hp(), summon_hp=enemy_hp_scale()))
     game_world.boss = boss
     game_world.add_object(boss, 3)
     game_world.add_collision_pair('bullet:boss', None, boss)
@@ -243,7 +256,7 @@ def clear_leftovers():
 def end_stage(cleared):
     coins = game_world.stats['coins']
     if cleared:
-        coins += CLEAR_BONUS * stage_no + min(squad.n, SURVIVOR_BONUS_MAX)
+        coins += CLEAR_BONUS * stage_no + min(squad.n // 10, SURVIVOR_BONUS_MAX)
     result_mode.setup('clear' if cleared else 'gameover', stage_no, squad.n, coins,
                       squad.peak, game_world.stats['kills'])
     game_framework.change_mode(result_mode)

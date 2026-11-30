@@ -2,8 +2,8 @@
  "name": "Stage 5",
  "theme": "night",
  "speed": 230,
- "weapon": 2,
- "enemy_hp": 2.0,
+ "enemy_hp": 1.5,
+ "hp_ramp": 14.0,
  "boss_at": 12400,
  "events": [
   {
@@ -21,18 +21,18 @@
   {
    "at": 1300,
    "type": "bomber",
-   "x": 200
+   "x": 360
   },
   {
    "at": 1400,
    "type": "bomber",
-   "x": 340
+   "x": 720
   },
   {
    "at": 1700,
    "type": "grunts",
-   "x": 270,
-   "count": 12
+   "x": 540,
+   "count": 24
   },
   {
    "at": 2500,
@@ -49,29 +49,29 @@
   {
    "at": 3200,
    "type": "bomber",
-   "x": 270
+   "x": 540
   },
   {
    "at": 3250,
    "type": "grunts",
-   "x": 210,
-   "count": 4
+   "x": 360,
+   "count": 8
   },
   {
    "at": 3250,
    "type": "grunts",
-   "x": 330,
-   "count": 4
+   "x": 720,
+   "count": 8
   },
   {
    "at": 3600,
    "type": "shooter",
-   "x": 125
+   "x": 190
   },
   {
    "at": 3700,
    "type": "shooter",
-   "x": 415
+   "x": 890
   },
   {
    "at": 4500,
@@ -88,24 +88,24 @@
   {
    "at": 5200,
    "type": "shield",
-   "x": 270
+   "x": 540
   },
   {
    "at": 5500,
    "type": "bomber",
-   "x": 160
+   "x": 250
   },
   {
    "at": 5500,
    "type": "bomber",
-   "x": 380
+   "x": 830
   },
   {
    "at": 6300,
    "type": "crate",
-   "x": 200,
-   "tier": 3,
-   "hp": 55
+   "x": 360,
+   "bonus": 300,
+   "hp": 100
   },
   {
    "at": 7100,
@@ -122,22 +122,28 @@
   {
    "at": 7800,
    "type": "charger",
-   "x": 180
+   "x": 250
   },
   {
    "at": 7900,
    "type": "charger",
-   "x": 270
+   "x": 540
   },
   {
    "at": 8000,
    "type": "charger",
-   "x": 360
+   "x": 830
   },
   {
    "at": 8300,
    "type": "grunts",
-   "x": 270,
+   "x": 360,
+   "count": 16
+  },
+  {
+   "at": 8300,
+   "type": "grunts",
+   "x": 720,
    "count": 16
   },
   {
@@ -155,23 +161,23 @@
   {
    "at": 9800,
    "type": "bomber",
-   "x": 190
+   "x": 360
   },
   {
    "at": 9850,
    "type": "bomber",
-   "x": 270
+   "x": 540
   },
   {
    "at": 9900,
    "type": "bomber",
-   "x": 350
+   "x": 720
   },
   {
    "at": 10000,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   },
   {
    "at": 10700,
@@ -181,24 +187,25 @@
     "value": -30
    },
    "right": {
-    "op": "add",
-    "value": 22
+    "op": "mul",
+    "value": 2
    }
   },
   {
    "at": 11400,
    "type": "shield",
-   "x": 190
+   "x": 360
   },
   {
    "at": 11500,
    "type": "shooter",
-   "x": 415
+   "x": 890
   }
  ],
  "boss": {
   "sprite": "boss_blue.png",
-  "hp": 8000,
+  "hp": 160000,
+  "hp_per_soldier": 22,
   "patterns": [
    "fan",
    "slam",
@@ -207,7 +214,7 @@
   "cooldown": 1.1,
   "slam_base": 12,
   "slam_ratio": 0.15,
-  "fan_count": 8,
+  "fan_count": 7,
   "summon": [
    "grunt",
    "bomber",

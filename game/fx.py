@@ -84,10 +84,16 @@ def banner(img, y, life=1.8):
     _add(Fx('banner', 0, y, life, img=img), True)
 
 
-def fallen(x, y, sheet, spread=1.0):
+def spark(x, y):
+    """레이저가 닿는 지점의 불꽃 (가끔만 만든다)."""
+    if random.random() < 0.15:
+        pop(x + random.randint(-14, 14), y + random.randint(-10, 10), 'red', 60)
+
+
+def fallen(x, y, sheet, spread=1.0, cell=40, size=28):
     """병사 사망 동작: 튕겨 나가 빙글 돌며 사라진다."""
     ang = random.uniform(0, math.tau)
-    _add(Fx('fallen', x, y, 0.7, img=sheet, cell=40, size=28,
+    _add(Fx('fallen', x, y, 0.7, img=sheet, cell=cell, size=size,
             vx=math.cos(ang) * 45 * spread, vy=math.sin(ang) * 35 * spread + 20,
             spin=random.choice([-1, 1]) * random.uniform(3, 7)))
 

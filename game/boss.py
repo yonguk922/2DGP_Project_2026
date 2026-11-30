@@ -18,7 +18,7 @@ import ui
 from bullet import spawn_enemy_bullet
 from state_machine import StateMachine, event_is
 
-STOP_Y = 580            # 보스가 멈춰 서는 화면 y (위쪽에 HP 바가 들어갈 자리를 둔다)
+STOP_Y = 560            # 보스가 멈춰 서는 화면 y (위쪽에 HP 바가 들어갈 자리를 둔다)
 HP_BAR_Y = 704
 ENTER_SPEED = 240       # 등장 속도 (다리 스크롤보다 느리지 않게)
 
@@ -94,12 +94,12 @@ class Warn:
     def draw(b):
         blink = 0.25 + 0.2 * math.sin(b.t * 22)
         if b.pattern == 'slam':
-            top = b.y - 90
+            top = b.y - 110
             ui.draw_img('warning.png', b.warn_x, top / 2, b.SLAM_W, top, alpha=blink)
         else:                                               # 부채꼴/소환은 보스 주위가 깜빡
-            ui.draw_img('fx_pop_red.png', b.x, b.y, 240 + 20 * math.sin(b.t * 18), 240, alpha=blink + 0.3)
+            ui.draw_img('fx_pop_red.png', b.x, b.y, 290 + 20 * math.sin(b.t * 18), 290, alpha=blink + 0.3)
         b.draw_body()
-        ui.draw_img('t_warn_%s.png' % b.pattern, config.W / 2, 430, alpha=min(1.0, blink + 0.5))
+        ui.draw_img('t_warn_%s.png' % b.pattern, config.W / 2, 400, alpha=min(1.0, blink + 0.5))
 
 
 class Attack:
@@ -122,10 +122,10 @@ class Attack:
         dt = game_framework.frame_time
         b.t += dt
         b.mouth = max(b.mouth, 0.2)
-        if b.pattern == 'fan' and b.volley < 3 and b.t >= b.volley * 0.4 / b.speed_scale:
+        if b.pattern == 'fan' and b.volley < 3 and b.t >= b.volley * 0.55 / b.speed_scale:
             b.do_fan()
             b.volley += 1
-        limit = {'slam': 0.4, 'fan': 1.3, 'summon': 0.6}[b.pattern] / b.speed_scale
+        limit = {'slam': 0.4, 'fan': 1.7, 'summon': 0.6}[b.pattern] / b.speed_scale
         if b.t >= limit:
             b.sm.add_event(('TIMEOUT', 0))
 
@@ -183,8 +183,8 @@ class Dead:
 
 
 class Boss:
-    SIZE = 200
-    SLAM_W = 150
+    SIZE = 250
+    SLAM_W = 320
 
     def __init__(self, cfg):
         self.x = config.W / 2
@@ -197,10 +197,12 @@ class Boss:
         self.slam_ratio = cfg.get('slam_ratio', 0.1)       # 병사 수 비례 피해
         self.fan_count = cfg.get('fan_count', 7)
         self.summon_kinds = cfg.get('summon', ['grunt'])
+        self.summon_hp = cfg.get('summon_hp', 1.0)
         self.final = cfg.get('final', False)
         self.pattern = self.patterns[0]
         self.pattern_i = 0
         self.warn_x = self.x
+        self.aim = 0.0
         self.t = 0.0
         self.mouth = 0.0
         self.hit_t = 0.0
@@ -258,24 +260,29 @@ class Boss:
             sq.take(max(1, math.ceil(frac * (self.slam_base + sq.n * self.slam_ratio))))
 
     def do_fan(self):
+        """부채꼴 탄막. 첫 발 때 병사 쪽을 겨냥하고 방향을 고정하므로, 옆으로 크게 움직이면 피할 수 있다."""
         n = self.fan_count
         sq = game_world.player
-        damage = 1 + (sq.n // 40 if sq else 0)
+        damage = max(1, int(sq.n * 0.012)) if sq else 1
+        sx, sy = self.x, self.y - 90
+        if self.volley == 0:
+            self.aim = math.atan2((sq.x if sq else sx) - sx, sy - config.SQUAD_Y)
         offset = 0.5 if self.volley % 2 else 0.0           # 번갈아 엇갈리게
         for i in range(n):
-            ang = math.radians(-50 + 100 * (i + offset) / (n - 1 + offset))
-            sp = 250
-            spawn_enemy_bullet(self.x, self.y - 70, math.sin(ang) * sp, -math.cos(ang) * sp, damage)
+            ang = self.aim + math.radians(-26 + 52 * (i + offset) / (n - 1 + offset))
+            sp = 240
+            spawn_enemy_bullet(sx, sy, math.sin(ang) * sp, -math.cos(ang) * sp, damage)
 
     def do_summon(self):
-        for i in range(6):
-            x = config.BRIDGE_L + 40 + (config.BRIDGE_R - config.BRIDGE_L - 80) * i / 5
+        count = 8
+        for i in range(count):
+            x = config.BRIDGE_L + 70 + (config.BRIDGE_R - config.BRIDGE_L - 140) * i / (count - 1)
             kind = self.summon_kinds[i % len(self.summon_kinds)]
-            y = self.y - 100 - (i % 2) * 24
+            y = self.y - 120 - (i % 2) * 24
             if kind == 'grunt':
-                enemy.add_enemy(enemy.Grunt(x, y, march=110))
+                enemy.add_enemy(enemy.Grunt(x, y, self.summon_hp, march=110))
             else:
-                enemy.add_enemy(enemy.KINDS[kind](x, y))
+                enemy.add_enemy(enemy.KINDS[kind](x, y, self.summon_hp))
 
     # ---- 그리기
     def draw_body(self, alpha=1.0, dx=0.0):
@@ -290,7 +297,7 @@ class Boss:
     def draw(self):
         self.sm.draw()
         if self.sm.cur_state is not Dead:
-            w = 340
+            w = 640
             ratio = max(0.0, self.hp / self.max_hp)
             ui.draw_img('px_black.png', self.x, HP_BAR_Y, w + 8, 28, alpha=0.85)
             ui.draw_img('px_red.png', self.x - w / 2 + w * ratio / 2, HP_BAR_Y, max(1, w * ratio), 20)
@@ -300,11 +307,17 @@ class Boss:
         r = self.SIZE * 0.45
         return self.x - r, self.y - r, self.x + r, self.y + r
 
+    def damage(self, amount):
+        """총알·레이저에 맞았을 때."""
+        if not self.arrived() or self.is_dying():
+            return
+        self.hp -= amount
+        self.hit_t = 0.06
+        sound.play('boss_hit')
+        if self.hp <= 0:
+            self.hp = 0
+            self.sm.handle_event(('DIED', 0))
+
     def handle_collision(self, group, other):
-        if group == 'bullet:boss' and self.arrived() and not self.is_dying():
-            self.hp -= other.damage
-            self.hit_t = 0.06
-            sound.play('boss_hit')
-            if self.hp <= 0:
-                self.hp = 0
-                self.sm.handle_event(('DIED', 0))
+        if group == 'bullet:boss':
+            self.damage(other.damage)

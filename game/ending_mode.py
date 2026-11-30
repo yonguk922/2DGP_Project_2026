@@ -14,8 +14,7 @@ import game_world
 import save_data
 import sound
 import ui
-import weapons
-from squad import OFFSETS
+import units
 
 INPUT_DELAY = 1.5
 t = 0.0
@@ -55,7 +54,7 @@ def update():
     spark_t -= dt
     if spark_t <= 0:                              # 불꽃놀이
         spark_t = 0.22
-        fx.pop(random.randint(40, config.W - 40), random.randint(430, 770),
+        fx.pop(random.randint(60, config.W - 60), random.randint(430, 770),
                random.choice(['red', 'blue', 'white']), random.randint(70, 150))
     game_world.update()
 
@@ -69,16 +68,19 @@ def draw():
     ui.draw_img('t_allclear.png', W / 2, 700)
     ui.draw_img('t_ending_msg.png', W / 2, 600)
     f = int(t * 9)
-    tiers = (weapons.PISTOL, weapons.MACHINE_GUN, weapons.CANNON)
-    for i, (ox, oy) in enumerate(OFFSETS[:45]):
-        sheet = assets.image(weapons.WEAPONS[tiers[i % 3]]['sheet'])
+    slots, _ = units.formation({units.ROBOT: 3, units.MG: 24, units.NORMAL: 40})
+    parade = [(sy, sx, kind) for kind, group in slots.items() for sx, sy in group]
+    for i, (sy, sx, kind) in enumerate(sorted(parade, reverse=True)):
+        info = units.UNITS[kind]
         bounce = 6 * abs(math.sin(t * 6 + i))
-        sheet.clip_draw((f + i) % 4 * 40, 0, 40, 40, W / 2 + ox * 2.0, 380 + oy * 1.6 + bounce, 36, 36)
+        size = info['size'] * 1.15
+        assets.image(info['sheet']).clip_draw((f + i) % 4 * info['cell'], 0, info['cell'], info['cell'],
+                                              W / 2 + sx * 1.5, 385 + sy * 1.1 + bounce, size, size)
     ui.draw_img('px_black.png', W / 2, 180, 420, 120, alpha=0.6)
-    ui.draw_img('t_label_best.png', 190, 205)
-    ui.text(str(save_data.data['best_soldiers']), 350, 205, 36, 'yellow', align='left')
-    ui.draw_img('t_label_cleared.png', 190, 155)
-    ui.text('%d/%d' % (save_data.data['cleared_stage'], config.LAST_STAGE), 350, 155, 36, 'white', align='left')
+    ui.draw_img('t_label_best.png', config.UI_X + 190, 205)
+    ui.text(str(save_data.game_state().best_soldiers), config.UI_X + 350, 205, 36, 'yellow', align='left')
+    ui.draw_img('t_label_cleared.png', config.UI_X + 190, 155)
+    ui.text('%d/%d' % (save_data.game_state().cleared_stage, config.LAST_STAGE), config.UI_X + 350, 155, 36, 'white', align='left')
     if t >= INPUT_DELAY:
         ui.draw_img('t_press_enter.png', W / 2, 70, alpha=0.6 + 0.4 * math.sin(t * 4))
     update_canvas()

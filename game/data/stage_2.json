@@ -2,8 +2,8 @@
  "name": "Stage 2",
  "theme": "day",
  "speed": 210,
- "weapon": 1,
  "enemy_hp": 1.0,
+ "hp_ramp": 3.0,
  "boss_at": 10400,
  "events": [
   {
@@ -21,13 +21,13 @@
   {
    "at": 1300,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   },
   {
    "at": 1900,
    "type": "charger",
-   "x": 200
+   "x": 360
   },
   {
    "at": 2500,
@@ -44,26 +44,26 @@
   {
    "at": 3300,
    "type": "crate",
-   "x": 340,
-   "tier": 2,
-   "hp": 28
+   "x": 720,
+   "bonus": 50,
+   "hp": 30
   },
   {
    "at": 4000,
    "type": "grunts",
-   "x": 190,
-   "count": 6
+   "x": 360,
+   "count": 12
   },
   {
    "at": 4000,
    "type": "grunts",
-   "x": 350,
-   "count": 6
+   "x": 720,
+   "count": 12
   },
   {
    "at": 4300,
    "type": "charger",
-   "x": 350
+   "x": 720
   },
   {
    "at": 5000,
@@ -80,18 +80,18 @@
   {
    "at": 5700,
    "type": "charger",
-   "x": 180
+   "x": 250
   },
   {
    "at": 5850,
    "type": "charger",
-   "x": 360
+   "x": 830
   },
   {
    "at": 6100,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   },
   {
    "at": 6800,
@@ -108,8 +108,8 @@
   {
    "at": 7600,
    "type": "grunts",
-   "x": 270,
-   "count": 12
+   "x": 540,
+   "count": 24
   },
   {
    "at": 8300,
@@ -126,18 +126,19 @@
   {
    "at": 9000,
    "type": "charger",
-   "x": 270
+   "x": 540
   },
   {
    "at": 9200,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   }
  ],
  "boss": {
   "sprite": "boss.png",
-  "hp": 2000,
+  "hp": 15000,
+  "hp_per_soldier": 18,
   "patterns": [
    "slam"
   ],

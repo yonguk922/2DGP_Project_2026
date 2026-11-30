@@ -67,7 +67,7 @@ def save(name, out):
 def make_sfx():
     s = buf(0.08); tone(s, 0, 0.08, 900, 300, 0.7, 'square', decay=2); save('shot_pistol', s)
     s = buf(0.06); tone(s, 0, 0.06, 1400, 600, 0.5, 'pulse'); noise(s, 0, 0.04, 0.4); save('shot_mg', s)
-    s = buf(0.28); noise(s, 0, 0.28, 0.8, 2.5, 0.8); tone(s, 0, 0.2, 160, 45, 0.8, 'sine'); save('shot_cannon', s)
+    s = buf(0.25); tone(s, 0, 0.25, 1800, 900, 0.35, 'saw', decay=0.8); tone(s, 0, 0.25, 220, 200, 0.5, 'square', decay=0.8); save('laser', s)
     s = buf(0.35); noise(s, 0, 0.35, 0.9, 2.0, 0.6); tone(s, 0, 0.25, 110, 40, 0.6, 'tri'); save('explosion', s)
     s = buf(0.4)
     for i, f in enumerate((523, 659, 784, 1047)):                     # 상승음

@@ -2,8 +2,8 @@
  "name": "Stage 1",
  "theme": "day",
  "speed": 200,
- "weapon": 1,
  "enemy_hp": 1.0,
+ "hp_ramp": 1.5,
  "boss_at": 9400,
  "events": [
   {
@@ -21,8 +21,8 @@
   {
    "at": 1300,
    "type": "grunts",
-   "x": 270,
-   "count": 6
+   "x": 540,
+   "count": 12
   },
   {
    "at": 2000,
@@ -39,14 +39,14 @@
   {
    "at": 2700,
    "type": "grunts",
-   "x": 190,
-   "count": 4
+   "x": 360,
+   "count": 8
   },
   {
    "at": 2700,
    "type": "grunts",
-   "x": 350,
-   "count": 4
+   "x": 720,
+   "count": 8
   },
   {
    "at": 3500,
@@ -63,21 +63,21 @@
   {
    "at": 4300,
    "type": "grunts",
-   "x": 270,
-   "count": 8
+   "x": 540,
+   "count": 16
   },
   {
    "at": 5100,
    "type": "crate",
-   "x": 200,
-   "tier": 2,
+   "x": 360,
+   "bonus": 30,
    "hp": 20
   },
   {
    "at": 5900,
    "type": "grunts",
-   "x": 330,
-   "count": 8
+   "x": 720,
+   "count": 16
   },
   {
    "at": 6600,
@@ -94,14 +94,14 @@
   {
    "at": 7400,
    "type": "grunts",
-   "x": 200,
-   "count": 8
+   "x": 360,
+   "count": 16
   },
   {
    "at": 7500,
    "type": "grunts",
-   "x": 340,
-   "count": 8
+   "x": 720,
+   "count": 16
   },
   {
    "at": 8300,
@@ -118,7 +118,8 @@
  ],
  "boss": {
   "sprite": "boss.png",
-  "hp": 1100,
+  "hp": 7000,
+  "hp_per_soldier": 16,
   "patterns": [
    "slam"
   ],

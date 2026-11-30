@@ -8,7 +8,9 @@
 스크린샷은 임시 폴더의 shots/ 에 저장된다 (Pillow 필요). 실제 저장 파일(save.json)은 건드리지 않는다.
 """
 import ctypes
+import json
 import os
+import pickle
 import random
 import sys
 import tempfile
@@ -29,8 +31,13 @@ hide_lattice()
 
 import game_framework, game_world, play_mode, result_mode, save_data, sound, title_mode
 import ending_mode, stage_mode, upgrade_mode
+from gate import Gate, FLIP_HITS, TRIPLE_HITS
 
-save_data.PATH = os.path.join(tempfile.gettempdir(), 'test_save.json')
+save_data.PATH = os.path.join(tempfile.gettempdir(), 'test_save.pickle')
+save_data.LEGACY_PATH = os.path.join(tempfile.gettempdir(), 'test_save_legacy.json')
+for _p in (save_data.PATH, save_data.LEGACY_PATH):
+    if os.path.exists(_p):
+        os.remove(_p)
 OUT = os.path.join(tempfile.gettempdir(), 'shots')
 os.makedirs(OUT, exist_ok=True)
 sound.init()
@@ -62,22 +69,26 @@ def bot(sq):
 
 
 def _bot(sq):
-    """간단한 규칙 기반 봇: 보스 경고 회피 → 게이트 선택 → 무기 상자 → 적 쪽으로 정렬."""
+    """간단한 규칙 기반 봇: 게이트 선택 → 보급 상자 → 적 쪽으로 정렬. 보스 경고와 적 탄은 피한다."""
     boss = game_world.boss
-    target = None
-    if boss and boss.arrived() and boss.state_name() in ('Warn', 'Attack') and boss.pattern == 'slam':
-        lo, hi = config.BRIDGE_L + 40, config.BRIDGE_R - 40
-        target = hi if boss.warn_x < config.W / 2 else lo
     things = game_world.objects_in(1)
+    target, lo, hi = None, config.BRIDGE_L, config.BRIDGE_R
+    gates = [g for g in things if g.__class__.__name__ == 'Gate' and not g.used and g.y > sq.y - 50]
+    gates.sort(key=lambda g: g.y)
+    if gates and gates[0].y < 700:
+        pair = [g for g in gates if abs(g.y - gates[0].y) < 5]
+        best = max(pair, key=lambda g: g.apply(sq.n))
+        # ÷ 게이트는 시간이 남았으면 쏴서 × 로 뒤집는다
+        rate = len(sq.soldiers['normal']) / 1.5 + min(8, len(sq.soldiers['mg'])) / 0.12 + 40 * len(sq.soldiers['robot'])
+        for g in pair:
+            left = (g.y - sq.y - 200) / max(1.0, game_world.scroll_speed)
+            if g.op == 'div' and (FLIP_HITS - g.hits) < rate * left * 0.8:
+                best = g
+        target = best.x
+        if gates[0].y < sq.y + 200:                      # 통과 직전에는 고른 쪽을 벗어나지 않는다
+            lo, hi = best.x - best.W / 2 + 10, best.x + best.W / 2 - 10
     if target is None:
-        gates = [g for g in things if g.__class__.__name__ == 'Gate' and not g.used and g.y > sq.y - 50]
-        gates.sort(key=lambda g: g.y)
-        if gates and gates[0].y < 620:
-            pair = [g for g in gates if abs(g.y - gates[0].y) < 5]
-            best = max(pair, key=lambda g: g.apply(sq.n) + (6 if g.op == 'div' else 0))
-            target = best.x
-    if target is None:
-        crates = [c for c in things if c.__class__.__name__ == 'WeaponCrate']
+        crates = [c for c in things if c.__class__.__name__ == 'SupplyCrate' and c.y > sq.y]
         if crates:
             target = crates[0].x
     if target is None:
@@ -88,10 +99,38 @@ def _bot(sq):
         elif boss:
             target = boss.x
     if target is None:
-        sq.dir = 0
-    else:
-        dx = target - sq.x
-        sq.dir = 0 if abs(dx) < 8 else (1 if dx > 0 else -1)
+        target = sq.x
+
+    # 위험 회피: 후보 위치까지 가는 길에 맞게 될 탄을 세어, 가장 안전하면서 목표에 가까운 곳으로
+    r = sq.hit_radius()
+    bullets = [(o.x, o.y, o.vx, o.vy - game_world.scroll_speed) for o in game_world.objects_in(2)
+               if o.__class__.__name__ == 'EnemyBullet']
+    slam = None
+    if boss and boss.arrived() and boss.state_name() == 'Warn' and boss.pattern == 'slam':
+        slam = boss.warn_x
+
+    def score(x):
+        hits = set()
+        for step_no in range(1, 17):
+            t = step_no * 0.07
+            px = sq.x + max(-560 * t, min(560 * t, x - sq.x))
+            for i, (bx, by, vx, vy) in enumerate(bullets):
+                if abs(by + vy * t - sq.y) < r + 12 and abs(bx + vx * t - px) < r + 12:
+                    hits.add(i)
+        danger = len(hits)
+        if slam is not None:
+            overlap = boss.SLAM_W / 2 + sq.radius() * 0.9 - abs(x - slam)
+            if overlap > 0:
+                danger += 5 + overlap / 50
+        return danger * 2000 + abs(x - target)
+
+    margin = min(sq.radius() * 0.75, 110)
+    xs = [x for x in range(int(config.BRIDGE_L + margin), int(config.BRIDGE_R - margin) + 1, 25) if lo <= x <= hi]
+    if lo <= target <= hi:
+        xs.append(max(config.BRIDGE_L + margin, min(config.BRIDGE_R - margin, target)))
+    goal = min(xs, key=score) if xs else target
+    dx = goal - sq.x
+    sq.dir = 0 if abs(dx) < 8 else (1 if dx > 0 else -1)
 
 
 def run_stage(n, shots=True, max_sec=200):
@@ -102,7 +141,7 @@ def run_stage(n, shots=True, max_sec=200):
         play_mode.init()
     game_framework.frame_time = 1 / 60
     frame, taken = 0, set()
-    stats = {'boss_start': None, 'at_boss': None, 'weapon': 1}
+    stats = {'boss_start': None, 'at_boss': None, 'taken': 0}
 
     def take(tag, cond):
         if shots and tag not in taken and cond:
@@ -112,6 +151,7 @@ def run_stage(n, shots=True, max_sec=200):
     while game_framework.stack[-1] is play_mode and frame < max_sec * 60:
         sq = play_mode.squad
         bot(sq)
+        bullets = [o for o in game_world.objects_in(2) if o.__class__.__name__ == 'EnemyBullet']
         play_mode.update()
         frame += 1
         if game_framework.stack[-1] is not play_mode:
@@ -120,16 +160,22 @@ def run_stage(n, shots=True, max_sec=200):
         things = game_world.objects_in(1)
         if b and stats['boss_start'] is None and b.arrived():
             stats['boss_start'], stats['at_boss'] = frame, sq.n
-        stats['weapon'] = sq.weapon
+        stats['taken'] += sum(1 for o in bullets if o._removed and abs(o.y - sq.y) < 100)
         if shots:
             take('start', frame == 60)
             take('gate', any(g.__class__.__name__ == 'Gate' and not g.used and 430 < g.y < 520 for g in things))
-            take('crate', any(c.__class__.__name__ == 'WeaponCrate' and 380 < c.y < 520 for c in things))
+            take('crate', any(c.__class__.__name__ == 'SupplyCrate' and 380 < c.y < 520 for c in things))
             take('enemy', frame > 600 and sum(1 for e in things if getattr(e, 'is_enemy', False) and 300 < e.y < 700) >= 5)
             for kind in ('Shield', 'Bomber', 'Splitter', 'Shooter', 'Charger'):
                 take(kind.lower(), any(e.__class__.__name__ == kind and 330 < e.y < 520 for e in things))
-            take('mg', sq.weapon == 2 and frame % 60 == 0 and frame > 1900)
-            take('cannon', sq.weapon == 3 and frame % 7 == 0 and len(game_world.objects_in(2)) > 4)
+            take('gold', any(g.__class__.__name__ == 'Gate' and g.op == 'mul' and g.value == 3 and not g.used
+                             and 300 < g.y < 600 for g in things))
+            take('x2bar', any(g.__class__.__name__ == 'Gate' and g.op == 'mul' and g.value == 2 and g.hits > 60
+                              and not g.used and g.y < 560 for g in things))
+            counts = sq.counts()
+            take('mg', counts['mg'] >= 8 and counts['robot'] == 0 and frame % 30 == 0)
+            take('robot', counts['robot'] >= 1 and sq.laser_on() and frame % 11 == 0)
+            take('robot2', counts['robot'] >= 2 and sq.laser_on() and frame % 11 == 0)
             if b and b.arrived():
                 take('boss_warn', b.state_name() == 'Warn' and b.pattern == 'slam' and b.t > 0.3)
                 take('boss_fan', b.pattern == 'fan' and b.state_name() == 'Attack' and b.t > 0.9)
@@ -142,22 +188,22 @@ def run_stage(n, shots=True, max_sec=200):
 def auto_upgrade():
     while True:
         options = [k for k in save_data.UPGRADES
-                   if save_data.level(k) < save_data.MAX_LEVEL and save_data.data['coins'] >= save_data.upgrade_cost(k)]
+                   if save_data.level(k) < save_data.MAX_LEVEL and save_data.game_state().coins >= save_data.upgrade_cost(k)]
         if not options:
             return
         save_data.try_upgrade(min(options, key=save_data.level))
 
 
 def campaign(stages, shots):
-    save_data.data = dict(save_data.DEFAULT)
+    save_data.set_state(save_data.GameState())
     ok = True
     for n in stages:
         t, boss_t, st = run_stage(n, shots)
         mode = game_framework.stack[-1]
         if mode is result_mode:
             res = result_mode.kind
-            print('stage %d  %-8s  time %5.1fs  boss %5.1fs  at_boss %4s  left %4d  peak %4d  weapon %d  coins +%d'
-                  % (n, res, t, boss_t, st['at_boss'], result_mode.remaining, result_mode.peak, st['weapon'],
+            print('stage %d  %-8s  time %5.1fs  boss %5.1fs  at_boss %5s  left %5d  peak %5d  bullets_hit %d  coins +%d'
+                  % (n, res, t, boss_t, st['at_boss'], result_mode.remaining, result_mode.peak, st['taken'],
                      result_mode.coins))
             if shots:
                 result_mode.t = 1.0
@@ -213,7 +259,7 @@ def at(mode, what):
 def flow():
     K = sdl2
     game_framework.frame_time = 1 / 60
-    save_data.data = dict(save_data.DEFAULT)
+    save_data.set_state(save_data.GameState())
     save_data.save()
     sdl2.SDL_PumpEvents()
     sdl2.SDL_FlushEvents(sdl2.SDL_FIRSTEVENT, sdl2.SDL_LASTEVENT)
@@ -223,34 +269,34 @@ def flow():
     shot('ui_title')
     at(title_mode, '타이틀 시작')
 
-    save_data.data['coins'] = 500
+    save_data.game_state().coins = 500
     save_data.save()
-    click(270, 710)                                   # 제목 클릭: 아무 일도 없어야 한다
+    click(config.CENTER_X, 710)                                   # 제목 클릭: 아무 일도 없어야 한다
     at(title_mode, '제목 클릭 → 그대로')
-    assert save_data.data['coins'] == 500
-    click(270, 58)
-    assert save_data.data['coins'] == 500, '한 번 클릭으로는 초기화되지 않아야 함'
+    assert save_data.game_state().coins == 500
+    click(config.CENTER_X, 58)
+    assert save_data.game_state().coins == 500, '한 번 클릭으로는 초기화되지 않아야 함'
     shot('ui_title_reset_confirm')
-    click(270, 58)
-    assert save_data.data['coins'] == 0
+    click(config.CENTER_X, 58)
+    assert save_data.game_state().coins == 0
     print('  ok 두 번 눌러야 초기화')
 
-    click(270, 285)
+    click(config.CENTER_X, 285)
     at(stage_mode, '스테이지 선택 진입')
     shot('ui_stage_select')
-    click(380, 600)                                   # 잠긴 2스테이지
+    click(config.UI_X + 380, 600)                                   # 잠긴 2스테이지
     at(stage_mode, '잠긴 스테이지는 시작 불가')
     key(K.SDLK_ESCAPE)
     at(title_mode, 'ESC → 타이틀')
 
-    save_data.data['coins'] = 1000
+    save_data.game_state().coins = 1000
     save_data.save()
-    click(270, 220)
+    click(config.CENTER_X, 220)
     at(upgrade_mode, '업그레이드 진입')
-    click(270, 545)
+    click(config.CENTER_X, 545)
     key(K.SDLK_2)
     key(K.SDLK_3)
-    assert [save_data.level(k) for k in save_data.UPGRADES] == [1, 1, 1] and save_data.data['coins'] == 700
+    assert [save_data.level(k) for k in save_data.UPGRADES] == [1, 1, 1] and save_data.game_state().coins == 700
     shot('ui_upgrade')
     save_data.load()
     assert save_data.level('fire') == 1, '저장 후 다시 불러와도 유지'
@@ -263,7 +309,7 @@ def flow():
     assert play_mode.squad.n == 15
     push(K.SDL_KEYDOWN, K.SDLK_LEFT)
     step(20)
-    assert play_mode.squad.x < 250
+    assert play_mode.squad.x < 420
     key(K.SDLK_ESCAPE)
     assert play_mode.paused
     d = game_world.distance
@@ -273,18 +319,18 @@ def flow():
     key(K.SDLK_r)
     assert not play_mode.paused and play_mode.squad.dir == 0
     print('  ok 일시정지 / 계속하기 / 눌린 키 해제')
-    push(K.SDL_MOUSEBUTTONDOWN, x=400, y=600)
+    push(K.SDL_MOUSEBUTTONDOWN, x=800, y=600)
     step(30)
-    assert play_mode.squad.x > 300, '마우스 드래그 이동'
-    push(K.SDL_MOUSEBUTTONUP, x=400, y=600)
+    assert play_mode.squad.x > 700, '마우스 드래그 이동'
+    push(K.SDL_MOUSEBUTTONUP, x=800, y=600)
     step()
     key(K.SDLK_m)
-    assert save_data.data['muted']
+    assert save_data.game_state().muted
     key(K.SDLK_m)
-    assert not save_data.data['muted']
+    assert not save_data.game_state().muted
     print('  ok 드래그 / 음소거')
 
-    play_mode.squad.take(999)                          # 전멸
+    play_mode.squad.take(10 ** 9)                          # 전멸
     step(100)
     at(result_mode, '병사 0명 → 게임 오버')
     assert result_mode.kind == 'gameover'
@@ -294,10 +340,10 @@ def flow():
     key(K.SDLK_RETURN)
     at(upgrade_mode, '게임 오버 → 업그레이드')
     assert upgrade_mode.retrying and upgrade_mode.next_stage == 1
-    click(270, 140)
+    click(config.CENTER_X, 140)
     at(play_mode, '다시 도전')
     key(K.SDLK_ESCAPE)
-    click(270, 280)
+    click(config.CENTER_X, 280)
     at(play_mode, '일시정지 → 처음부터 다시')
     assert not play_mode.paused and not sound._paused
     key(K.SDLK_ESCAPE)
@@ -313,13 +359,13 @@ def flow():
     game_world.boss.hp = 0.5
     step(300)
     at(result_mode, '보스 처치 → 클리어')
-    assert result_mode.kind == 'clear' and save_data.data['cleared_stage'] == 1
+    assert result_mode.kind == 'clear' and save_data.game_state().cleared_stage == 1
     step(60)
     shot('ui_clear')
     key(K.SDLK_RETURN)
     at(upgrade_mode, '클리어 → 업그레이드')
     shot('ui_upgrade_next')
-    click(270, 140)
+    click(config.CENTER_X, 140)
     at(play_mode, '다음 스테이지')
     assert play_mode.stage_no == 2
 
@@ -340,22 +386,59 @@ def flow():
     shot('ui_ending')
     key(K.SDLK_RETURN)
     at(title_mode, '엔딩 → 타이틀')
-    assert save_data.data['cleared_stage'] == config.LAST_STAGE
+    assert save_data.game_state().cleared_stage == config.LAST_STAGE
     shot('ui_title_after')
 
-    # 저장 파일이 깨져 있어도 실행
-    with open(save_data.PATH, 'w') as f:
-        f.write('{"coins": "abc", "start_level": 99')
-    save_data.load()
-    assert save_data.data == save_data.DEFAULT
-    with open(save_data.PATH, 'w') as f:
-        f.write('{"coins": "abc", "start_level": 99, "best_soldiers": 7}')
-    save_data.load()
-    assert save_data.data['coins'] == 0 and save_data.data['start_level'] == 5
-    assert save_data.data['best_soldiers'] == 7
+    # pickle 저장: 저장 → 불러오기, __getstate__ / __setstate__
+    state = save_data.game_state()
+    state.coins, state.fire_level = 1234, 4
+    save_data.save()
+    save_data.set_state(save_data.GameState())
+    assert save_data.load().__getstate__() == state.__getstate__() and save_data.game_state() is not state
+    with open(save_data.PATH, 'rb') as f:
+        assert pickle.load(f).coins == 1234
+    print('  ok pickle 저장·불러오기')
+    fresh = save_data.GameState().__getstate__()
+    for broken in (b'', b'not a pickle', pickle.dumps({'coins': 5}), pickle.dumps(state)[:20]):
+        with open(save_data.PATH, 'wb') as f:
+            f.write(broken)
+        assert save_data.load().__getstate__() == fresh, broken
+    odd = save_data.GameState()
+    odd.coins, odd.start_level, odd.best_soldiers = 'abc', 99, 7
+    with open(save_data.PATH, 'wb') as f:
+        pickle.dump(odd, f)
+    got = save_data.load()
+    assert (got.coins, got.start_level, got.best_soldiers) == (0, 5, 7)
     print('  ok 손상된 저장 파일 처리')
+    # 예전 save.json 기록 이어받기
+    os.remove(save_data.PATH)
+    legacy = {'coins': 1461, 'start_level': 5, 'fire_level': 5, 'power_level': 5,
+              'best_soldiers': 12148, 'cleared_stage': 6, 'muted': False}
+    with open(save_data.LEGACY_PATH, 'w') as f:
+        json.dump(legacy, f)
+    assert save_data.load().__getstate__() == legacy and os.path.exists(save_data.PATH)
+    save_data.reset()
+    assert save_data.load().__getstate__() == fresh, '초기화한 뒤에는 예전 기록이 되살아나지 않음'
+    os.remove(save_data.LEGACY_PATH)
+    print('  ok 예전 저장 기록 이어받기')
+    # 게이트 단계: ÷2 → ×2 → ×3
+    gate = Gate(340, 500, 'div', 2)
+    for _ in range(FLIP_HITS - 1):
+        gate.hit(1)
+    assert gate.op == 'div'
+    gate.hit(1)
+    assert (gate.op, gate.value, gate.hits) == ('mul', 2, 0)
+    for _ in range(TRIPLE_HITS - 1):
+        gate.hit(1)
+    assert gate.value == 2
+    gate.hit(1)
+    assert gate.value == 3 and gate.apply(100) == 300
+    for _ in range(1000):
+        gate.hit(1)
+    assert gate.value == 3
+    print('  ok ÷2 → ×2 → ×3')
     # 데모 모드: 전체 해금 + 저장 파일 불변
-    before = open(save_data.PATH).read()
+    before = open(save_data.PATH, 'rb').read()
     save_data.demo = True
     game_framework.change_mode(title_mode)
     assert all(save_data.stage_unlocked(n) for n in range(1, config.LAST_STAGE + 1))
@@ -363,7 +446,7 @@ def flow():
     save_data.try_upgrade('fire')
     game_framework.change_mode(title_mode)
     assert save_data.level('fire') == save_data.DEMO_LEVEL + 1, '데모 진행은 실행 중에는 유지'
-    assert open(save_data.PATH).read() == before
+    assert open(save_data.PATH, 'rb').read() == before
     save_data.demo = False
     print('  ok 데모 모드')
     print('FLOW OK')

@@ -109,13 +109,13 @@ def draw():
             ('t_label_peak.png', str(peak), 'white'),
             ('t_label_kills.png', str(kills), 'white'),
             ('t_label_coin.png', '+%d' % coins, 'yellow'),
-            ('t_label_best.png', str(save_data.data['best_soldiers']), 'white'))
+            ('t_label_best.png', str(save_data.game_state().best_soldiers), 'white'))
     for i, (label, value, color) in enumerate(rows):
         y = 565 - i * 50
-        ui.draw_img(label, 180, y)
-        ui.text(value, 350, y, 36, color, align='left')
+        ui.draw_img(label, config.UI_X + 180, y)
+        ui.text(value, config.UI_X + 350, y, 36, color, align='left')
         if label == 't_label_coin.png':
-            ui.draw_img('coin.png', 322, y)
+            ui.draw_img('coin.png', config.UI_X + 322, y)
     if new_record:
         ui.draw_img('t_new_record.png', W / 2, 305)
     if t >= INPUT_DELAY:

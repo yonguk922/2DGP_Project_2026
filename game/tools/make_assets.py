@@ -58,10 +58,10 @@ def draw_flash(d, x, y, r):
 
 
 def make_soldiers():
-    """무기 단계별 병사: soldier(권총) / soldier_mg(기관총) / soldier_cannon(전차포)."""
+    """일반 병사(soldier) / 기관총병(soldier_mg)."""
     S = 40
     swing = [-4, 0, 4, 0]
-    for tier, name in ((1, 'soldier.png'), (2, 'soldier_mg.png'), (3, 'soldier_cannon.png')):
+    for tier, name in ((1, 'soldier.png'), (2, 'soldier_mg.png')):
         img = canvas(S * 6, S)
         d = ImageDraw.Draw(img)
         for f in range(6):
@@ -76,7 +76,7 @@ def make_soldiers():
                 circ(d, cx, cy - 1, 7, (140, 185, 255), NAVY, 1)
                 rect(d, cx - 1.5, cy - 18, cx + 1.5, cy - 6, NAVY)
                 muzzle = [(cx, cy - 18)]
-            elif tier == 2:
+            else:
                 teal, teal_d = (38, 190, 170), (16, 100, 95)
                 circ(d, cx - 13, cy + step, 4.5, teal_d)
                 circ(d, cx + 13, cy - step, 4.5, teal_d)
@@ -86,23 +86,51 @@ def make_soldiers():
                     rect(d, cx + gx - 2.5, cy - 20, cx + gx + 2.5, cy - 3, NAVY, 1)
                     rect(d, cx + gx - 1, cy - 19, cx + gx + 1, cy - 12, (190, 200, 215))
                 muzzle = [(cx - 6, cy - 20), (cx + 6, cy - 20)]
-            else:
-                gold = (255, 196, 50)
-                for tx in (-12, 12):                     # 무한궤도
-                    rect(d, cx + tx - 3.5, cy - 8, cx + tx + 3.5, cy + 12, NAVY, 3)
-                    for k in range(4):
-                        ty = cy - 5 + k * 5 + (f % 2) * 2.5
-                        d.line([(cx + tx - 2) * SS, ty * SS, (cx + tx + 2) * SS, ty * SS],
-                               fill=(150, 156, 180), width=SS)
-                rect(d, cx - 10, cy - 8, cx + 10, cy + 12, gold, 5, NAVY, 2)      # 차체
-                circ(d, cx, cy + 3, 6.5, (255, 232, 140), NAVY, 2)                # 포탑
-                rect(d, cx - 3.5, cy - 20, cx + 3.5, cy - 1, NAVY, 1)             # 포신
-                rect(d, cx - 1.5, cy - 18, cx + 1.5, cy - 4, (255, 120, 60))
-                muzzle = [(cx, cy - 20)]
             if f == 4:
                 for mx, my in muzzle:
-                    draw_flash(d, mx, max(6, my - 1), 7 if tier == 3 else 5.5)
+                    draw_flash(d, mx, max(6, my - 1), 5.5)
         finish(img, name)
+
+
+def make_robot():
+    """레이저 로봇 (걷기 4 + 발사 2 프레임)."""
+    S = 96
+    img = canvas(S * 6, S)
+    d = ImageDraw.Draw(img)
+    swing = [-5, 0, 5, 0]
+    STEEL, STEEL_D, LIGHT = (150, 164, 196), (84, 94, 128), (206, 216, 238)
+    for f in range(6):
+        firing = f >= 4
+        step = 0 if firing else swing[f]
+        cx, cy = f * S + S / 2, S / 2 + 6
+        for sx in (-1, 1):                                   # 다리
+            fy = cy + 18 + step * sx
+            rect(d, cx + sx * 12 - 8, fy, cx + sx * 12 + 8, fy + 20, STEEL_D, 6, NAVY, 2)
+        for sx in (-1, 1):                                   # 어깨와 팔 포
+            ax = cx + sx * 31
+            rect(d, ax - 6, cy - 34, ax + 6, cy + 2, STEEL_D, 4, NAVY, 2)
+            rect(d, ax - 2.5, cy - 31, ax + 2.5, cy - 12, (255, 110, 130) if firing else (120, 220, 255))
+            rect(d, ax - 13, cy - 8, ax + 13, cy + 18, BLUE, 8, NAVY, 2)
+        rect(d, cx - 24, cy - 18, cx + 24, cy + 26, STEEL, 12, NAVY, 3)      # 몸통
+        rect(d, cx - 15, cy - 8, cx + 15, cy + 16, LIGHT, 8, NAVY, 1)
+        core = (255, 70, 110) if firing else (90, 230, 255)
+        circ(d, cx, cy + 4, 8 + (1.5 if f == 4 else 0), core, NAVY, 2)
+        circ(d, cx - 2, cy + 2, 2.5, 'white')
+        rect(d, cx - 6, cy - 42, cx + 6, cy - 16, STEEL_D, 3, NAVY, 2)      # 중앙 레이저 포
+        circ(d, cx, cy - 40, 5, core, NAVY, 1)
+        if f == 4:
+            draw_flash(d, cx, cy - 42, 12)
+    finish(img, 'robot.png')
+
+    # 레이저 빔: 가로 방향 그라데이션 (세로로 늘려서 쓴다)
+    beam = Image.new('RGBA', (34, 8), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(beam)
+    for x in range(34):
+        k = 1 - abs(x - 16.5) / 17
+        color = (255, int(60 + 195 * max(0, k - 0.5) * 2), int(110 + 145 * max(0, k - 0.5) * 2),
+                 int(255 * min(1.0, k * 1.6)))
+        bd.line([x, 0, x, 7], fill=color)
+    beam.save(os.path.join(OUT, 'laser.png'))
 
 
 # ---------------------------------------------------------------- 일반 적 (4프레임)
@@ -302,8 +330,9 @@ def make_misc():
     finish(img, 'bullet_enemy.png')
 
     for name, top, bot, edge in (('gate_blue.png', (90, 150, 255), (50, 110, 230), (20, 50, 130)),
-                                 ('gate_red.png', (255, 190, 180), (250, 150, 140), (150, 50, 50))):
-        W, H = 170, 110
+                                 ('gate_red.png', (255, 190, 180), (250, 150, 140), (150, 50, 50)),
+                                 ('gate_gold.png', (255, 236, 140), (255, 196, 40), (150, 95, 0))):
+        W, H = 392, 110
         img = canvas(W, H)
         d = ImageDraw.Draw(img)
         rect(d, 2, 2, W - 2, H - 2, bot, 14, edge, 3)
@@ -333,14 +362,15 @@ def make_misc():
     finish(img, 'coin.png')
 
     # 상단 HUD 바
-    img = canvas(540, 60)
+    img = canvas(1080, 60)
     d = ImageDraw.Draw(img)
-    rect(d, 0, -30, 540, 60, (21, 25, 46, 215), 30)
+    rect(d, 0, -30, 1080, 60, (21, 25, 46, 215), 30)
     finish(img, 'hud_bar.png')
 
     # 단색 1x1 (HP 바 / 검은 반투명 막)
     for name, col in (('px_white.png', (255, 255, 255, 255)), ('px_black.png', (0, 0, 0, 255)),
-                      ('px_red.png', CORAL + (255,)), ('px_green.png', (90, 220, 120, 255))):
+                      ('px_red.png', CORAL + (255,)), ('px_green.png', (90, 220, 120, 255)),
+                      ('px_yellow.png', YELLOW + (255,))):
         Image.new('RGBA', (4, 4), col).save(os.path.join(OUT, name))
 
 
@@ -361,32 +391,34 @@ def make_bridge():
 
 
 def draw_bridge(name, sea, wave, road, line, rail, post, center, lamp):
-    W, H = 540, 900
+    W, H = 1080, 900
     img = Image.new('RGBA', (W * SS, H * SS), sea + (255,))
     d = ImageDraw.Draw(img)
     # 바다 물결 (900px 타일이 이음새 없이 이어짐)
     rnd = random.Random(7)
-    for k in range(60):
-        y = (k * 150 // 4 + rnd.randint(0, 30)) % H
-        x = rnd.choice([rnd.randint(5, 40), rnd.randint(470, 505)])
+    for k in range(120):
+        y = (k * 150 // 8 + rnd.randint(0, 30)) % H
+        x = rnd.choice([rnd.randint(5, 90), rnd.randint(965, 1045)])
         d.line([x * SS, y * SS, (x + 26) * SS, y * SS], fill=wave + (255,), width=3 * SS)
     # 다리 상판
-    L, R = 90, 450
+    L, R = 140, 940
     rect(d, L, 0, R, H, road)
     for y in range(0, H, 60):            # 널빤지 이음선
         d.line([L * SS, y * SS, R * SS, y * SS], fill=line + (255,), width=2 * SS)
     # 난간
-    rect(d, L - 12, 0, L, H, rail)
-    rect(d, R, 0, R + 12, H, rail)
+    rect(d, L - 14, 0, L, H, rail)
+    rect(d, R, 0, R + 14, H, rail)
     for y in range(0, H, 90):            # 난간 기둥
-        rect(d, L - 16, y + 8, L + 2, y + 26, post)
-        rect(d, R - 2, y + 8, R + 16, y + 26, post)
+        rect(d, L - 20, y + 8, L + 2, y + 28, post)
+        rect(d, R - 2, y + 8, R + 20, y + 28, post)
         if lamp and y % 180 == 0:        # 밤: 가로등 불빛
-            for lx in (L - 7, R + 7):
-                circ(d, lx, y + 17, 6, lamp)
+            for lx in (L - 9, R + 9):
+                circ(d, lx, y + 18, 7, lamp)
     # 중앙선 (주기 180px)
     for y in range(0, H, 180):
-        rect(d, 266, y + 20, 274, y + 100, center)
+        rect(d, 536, y + 20, 544, y + 100, center)
+        for lx in (340, 740):            # 옅은 차선
+            rect(d, lx - 2, y + 50, lx + 2, y + 90, line)
     img.resize((W, H), Image.LANCZOS).save(os.path.join(OUT, name))
 
 
@@ -416,12 +448,51 @@ def text_png(name, lines, size, pad=8, stroke=0):
     img.save(os.path.join(OUT, name))
 
 
+def logo_png(name, title, size):
+    """게임 로고: 기울인 굵은 영문, 금색→주황 그라데이션, 두꺼운 외곽선과 그림자."""
+    s = size * SS
+    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', s)
+    inner, outer, drop = s // 22, s // 9, s // 10      # 흰 테두리 / 남색 테두리 / 그림자 간격
+    left, top, right, bottom = f.getbbox(title, stroke_width=outer)
+    W, H = right - left + drop, bottom - top + drop
+    origin = (-left, -top)
+
+    def mask(stroke, offset=0):
+        m = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(m).text((origin[0] + offset, origin[1] + offset), title, font=f, fill=255,
+                               stroke_width=stroke, stroke_fill=255)
+        return m
+
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    img.paste((0, 0, 0, 150), (0, 0), mask(outer, drop))
+    img.paste(NAVY + (255,), (0, 0), mask(outer))
+    img.paste((255, 255, 255, 255), (0, 0), mask(inner))
+    fill = mask(0)
+    y0, y1 = fill.getbbox()[1], fill.getbbox()[3]
+    stops = ((0.0, (255, 246, 150)), (0.5, (255, 196, 40)), (0.52, (255, 140, 30)), (1.0, (214, 52, 40)))
+    grad = Image.new('RGBA', (W, H))
+    gd = ImageDraw.Draw(grad)
+    for y in range(H):
+        t = min(1.0, max(0.0, (y - y0) / (y1 - y0)))
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if a <= t <= b:
+                k = (t - a) / (b - a)
+                gd.line([0, y, W, y], fill=tuple(int(ca[i] + (cb[i] - ca[i]) * k) for i in range(3)) + (255,))
+                break
+    img.paste(grad, (0, 0), fill)
+    # 오른쪽으로 기울이기
+    slant = 0.22
+    extra = int(H * slant)
+    img = img.transform((W + extra, H), Image.AFFINE, (1, slant, -extra, 0, 1, 0), Image.BICUBIC)
+    img.resize(((W + extra) // SS, H // SS), Image.LANCZOS).save(os.path.join(OUT, name))
+
+
 GRAY = (200, 205, 225)
 PINK = (255, 107, 91)
 GREEN_T = (120, 230, 150)
 
 STAGE_INTRO = {
-    1: '게이트를 골라 병사를 불려라!',
+    1: '게이트를 쏘고 골라 병사를 불려라!',
     2: '새 적: 돌진형 · 위험한 게이트',
     3: '새 적: 원거리형 · 연속 게이트',
     4: '새 적: 방패병 · 단단하다!',
@@ -432,9 +503,8 @@ STAGE_INTRO = {
 
 def make_texts():
     # 타이틀
-    text_png('t_title.png', [('광고에서 본 그 게임,', CREAM), ('진짜임.', YELLOW)], 46, stroke=3)
-    text_png('t_sub.png', [('설치하면 다른 게임이 나오던 그 광고,', GRAY),
-                           ('이번엔 진짜로 끝까지 플레이할 수 있습니다', GRAY)], 20)
+    logo_png('t_title.png', 'WAR BUSTERS', 92)
+    text_png('t_sub.png', [('병사를 모으고, 합체하고, 다리를 돌파하라!', CREAM)], 24, stroke=2)
     text_png('t_start.png', [('게임 시작', CREAM)], 24, 2)
     text_png('t_menu_select.png', [('스테이지 선택', CREAM)], 24, 2)
     text_png('t_menu_upgrade.png', [('업그레이드', CREAM)], 24, 2)
@@ -454,11 +524,9 @@ def make_texts():
         text_png('t_intro_%d.png' % n, [('STAGE %d' % n, YELLOW), (msg, CREAM)], 26, stroke=3)
     # 플레이
     text_png('t_stage.png', [('스테이지', CREAM)], 20)
-    text_png('t_w_pistol.png', [('권총', GRAY)], 22, 2)
-    text_png('t_w_mg.png', [('기관총', (110, 240, 215))], 22, 2)
-    text_png('t_w_cannon.png', [('전차포', YELLOW)], 22, 2)
-    text_png('t_get_mg.png', [('무기 진화! 기관총', (110, 240, 215))], 36, stroke=3)
-    text_png('t_get_cannon.png', [('무기 진화! 전차포', YELLOW)], 36, stroke=3)
+    text_png('t_merge_mg.png', [('합체! 기관총병', (110, 240, 215))], 38, stroke=3)
+    text_png('t_merge_robot.png', [('로봇 출격!', (255, 120, 150))], 46, stroke=3)
+    text_png('t_merge_help.png', [('50명 = 기관총병 1명 · 2500명 = 레이저 로봇 1대', GRAY)], 19, stroke=2)
     text_png('t_boss.png', [('보스 등장!', PINK)], 44, stroke=3)
     text_png('t_boss_final.png', [('최종 보스 등장!', PINK)], 44, stroke=3)
     text_png('t_rage.png', [('보스가 분노했다!', PINK)], 32, stroke=3)
@@ -491,17 +559,17 @@ def make_texts():
     text_png('t_h_upgrade.png', [('업그레이드', YELLOW)], 42, stroke=3)
     text_png('t_up_start.png', [('시작 병사 +5', CREAM)], 24, 2, 2)
     text_png('t_up_fire.png', [('발사 속도 +10%', CREAM)], 24, 2, 2)
-    text_png('t_up_power.png', [('총알 공격력 +20%', CREAM)], 24, 2, 2)
+    text_png('t_up_power.png', [('공격력 +20%', CREAM)], 24, 2, 2)
     text_png('t_up_help.png', [('Enter·클릭 또는 1·2·3 : 구매 · ESC : 타이틀', GRAY)], 15, 2)
     text_png('t_go_next.png', [('다음 스테이지 출발', YELLOW)], 24, 2)
     text_png('t_label_cost.png', [('비용', GRAY)], 20)
     text_png('t_maxlv.png', [('최대 레벨', YELLOW)], 20)
     # 엔딩
-    text_png('t_ending_msg.png', [('광고에서 본 그 게임,', CREAM), ('진짜였습니다.', YELLOW)], 34, stroke=3)
+    logo_png('t_ending_msg.png', 'WAR BUSTERS', 52)
     text_png('t_press_enter.png', [('Enter : 타이틀로', CREAM)], 24, stroke=3)
 
 
-# ---------------------------------------------------------------- 버튼 / 상자 / 새 탄
+# ---------------------------------------------------------------- 버튼 / 상자 / 기관총탄
 def make_ui():
     for name, fill, edge, width in (('btn.png', (30, 38, 72, 235), (110, 125, 180, 255), 2),
                                     ('btn_sel.png', (52, 84, 170, 245), YELLOW + (255,), 3)):
@@ -521,35 +589,19 @@ def make_ui():
     finish(img, 'arrow.png')
 
 
-def make_weapon_items():
+def make_items():
     img = canvas(10, 20)
     d = ImageDraw.Draw(img)
     rect(d, 2, 1, 8, 19, (150, 255, 235), 3, (20, 150, 130), 1)
     finish(img, 'bullet_mg.png')
 
-    img = canvas(20, 26)
+    img = canvas(110, 110)                                   # 보급 상자
     d = ImageDraw.Draw(img)
-    rect(d, 3, 8, 17, 24, (255, 180, 40), 4, NAVY, 2)
-    circ(d, 10, 9, 7, (255, 225, 110), NAVY, 2)
-    finish(img, 'shell.png')
-
-    for name, color, tier in (('crate_mg.png', (38, 170, 155), 2), ('crate_cannon.png', (215, 150, 35), 3)):
-        img = canvas(96, 96)
-        d = ImageDraw.Draw(img)
-        rect(d, 2, 2, 94, 94, (150, 100, 55), 12, NAVY, 3)
-        rect(d, 10, 10, 86, 86, color, 8, NAVY, 2)
-        for x, y in ((9, 9), (87, 9), (9, 87), (87, 87)):
-            circ(d, x, y, 3.5, YELLOW, NAVY, 1)
-        # 상자 아래쪽의 무기 그림 (위쪽은 남은 타격 수가 표시된다)
-        if tier == 2:
-            for gx in (36, 60):
-                rect(d, gx - 5, 18, gx + 5, 44, NAVY, 2)
-                rect(d, gx - 2, 22, gx + 2, 34, (200, 215, 230))
-        else:
-            rect(d, 41, 14, 55, 42, NAVY, 2)
-            rect(d, 45, 18, 51, 36, YELLOW)
-            circ(d, 48, 42, 10, NAVY)
-        finish(img, name)
+    rect(d, 2, 2, 108, 108, (150, 100, 55), 14, NAVY, 3)
+    rect(d, 11, 11, 99, 99, (52, 96, 170), 9, NAVY, 2)
+    for x, y in ((10, 10), (100, 10), (10, 100), (100, 100)):
+        circ(d, x, y, 4, YELLOW, NAVY, 1)
+    finish(img, 'crate.png')
 
 
 # ---------------------------------------------------------------- 숫자 비트맵 폰트
@@ -583,6 +635,7 @@ def make_fx():
 
 if __name__ == '__main__':
     make_soldiers()
+    make_robot()
     make_grunt()
     make_charger()
     make_shooter()
@@ -591,7 +644,7 @@ if __name__ == '__main__':
     make_splitter()
     make_bosses()
     make_ui()
-    make_weapon_items()
+    make_items()
     make_misc()
     make_bridge()
     make_texts()

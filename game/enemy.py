@@ -32,7 +32,8 @@ class Enemy:
     CELL = 36
     SIZE = 32
     HP = 1
-    DAMAGE = 1
+    DAMAGE = 1             # 부딪혔을 때 최소 피해
+    RATIO = 0.0            # 부딪혔을 때 병사 수에 비례하는 피해
     COIN = 1
     FPS = 8
     HP_BAR = False
@@ -94,8 +95,8 @@ class Enemy:
             game_world.stats['coins'] += self.COIN
 
     def touch(self, squad):
-        """병사와 부딪히면 함께 소멸 (병사는 DAMAGE명 감소)."""
-        squad.take(self.DAMAGE)
+        """병사와 부딪히면 함께 소멸 (일반 적은 1:1, 큰 적은 부대 규모에 비례한 피해)."""
+        squad.take(max(self.DAMAGE, int(squad.n * self.RATIO)))
         self.die()
 
     def handle_collision(self, group, other):
@@ -108,6 +109,7 @@ class Enemy:
 class Grunt(Enemy):
     """다리 위에 무리 지어 서 있다가, 가까워지면 정면으로 다가온다."""
     MARCH = 80
+    RATIO = 0.004
 
     def __init__(self, x, y, hp_scale=1.0, march=None):
         super().__init__(x, y, hp_scale)
@@ -126,6 +128,7 @@ class Charger(Enemy):
     SIZE = 52
     HP = 3
     DAMAGE = 3
+    RATIO = 0.015
     COIN = 3
     SIGHT = 720
 
@@ -145,6 +148,7 @@ class Shooter(Enemy):
     SIZE = 48
     HP = 5
     DAMAGE = 1
+    RATIO = 0.01
     COIN = 5
     FPS = 4
     HP_BAR = True
@@ -159,9 +163,9 @@ class Shooter(Enemy):
         if sq and sq.is_active() and self.cool <= 0 and 250 < self.y < config.H - 40:
             dx, dy = sq.x - self.x, sq.y - self.y
             d = math.hypot(dx, dy) or 1
-            sp = 300
-            spawn_enemy_bullet(self.x, self.y - 20, dx / d * sp, dy / d * sp, 1 + sq.n // 60)
-            self.cool = 1.4
+            sp = 270
+            spawn_enemy_bullet(self.x, self.y - 20, dx / d * sp, dy / d * sp, max(1, int(sq.n * 0.01)))
+            self.cool = 1.5
 
 
 class Shield(Enemy):
@@ -171,6 +175,7 @@ class Shield(Enemy):
     SIZE = 74
     HP = 40
     DAMAGE = 8
+    RATIO = 0.05
     COIN = 8
     FPS = 4
     HP_BAR = True
@@ -190,7 +195,7 @@ class Bomber(Enemy):
     COIN = 4
     FPS = 10
     BLAST = 100
-    BLAST_RATIO = 0.08       # 접촉 시 병사 수에 비례한 추가 피해
+    RATIO = 0.07
 
     def behave(self, dt):
         sq = game_world.player
@@ -199,10 +204,6 @@ class Bomber(Enemy):
             self.x += max(-60 * dt, min(60 * dt, dx))
             self.y -= 95 * dt
         self.keep_on_bridge()
-
-    def touch(self, squad):
-        squad.take(self.DAMAGE + int(squad.n * self.BLAST_RATIO))
-        self.die()
 
     def die(self, reward=True):
         if self._removed:
@@ -213,7 +214,7 @@ class Bomber(Enemy):
         for o in list(game_world.objects_in(1)):
             if getattr(o, 'is_enemy', False) and not o._removed:
                 if math.hypot(o.x - self.x, o.y - self.y) <= self.BLAST:
-                    o.hurt(12)
+                    o.hurt(12 * self.max_hp / self.HP)       # 적 체력 배율만큼 폭발도 강해진다
 
 
 class Splitter(Enemy):
@@ -223,6 +224,7 @@ class Splitter(Enemy):
     SIZE = 58
     HP = 14
     DAMAGE = 5
+    RATIO = 0.03
     COIN = 6
     FPS = 6
     HP_BAR = True
@@ -237,7 +239,7 @@ class Splitter(Enemy):
         super().die(reward)
         if reward:
             for dx, dy in ((-34, 14), (0, 38), (34, 14)):
-                g = Grunt(self.x + dx, self.y + dy, march=100)
+                g = Grunt(self.x + dx, self.y + dy, self.max_hp / self.HP * 0.5, march=100)
                 g.keep_on_bridge()
                 add_enemy(g)
 

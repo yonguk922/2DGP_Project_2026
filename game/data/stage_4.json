@@ -2,8 +2,8 @@
  "name": "Stage 4",
  "theme": "sunset",
  "speed": 220,
- "weapon": 2,
- "enemy_hp": 1.6,
+ "enemy_hp": 1.5,
+ "hp_ramp": 8.0,
  "boss_at": 11800,
  "events": [
   {
@@ -21,13 +21,13 @@
   {
    "at": 1300,
    "type": "shield",
-   "x": 180
+   "x": 360
   },
   {
    "at": 1500,
    "type": "grunts",
-   "x": 340,
-   "count": 8
+   "x": 720,
+   "count": 16
   },
   {
    "at": 2300,
@@ -44,12 +44,12 @@
   {
    "at": 3100,
    "type": "shield",
-   "x": 360
+   "x": 720
   },
   {
    "at": 3300,
    "type": "shooter",
-   "x": 125
+   "x": 190
   },
   {
    "at": 4100,
@@ -66,18 +66,18 @@
   {
    "at": 4800,
    "type": "charger",
-   "x": 190
+   "x": 360
   },
   {
    "at": 4900,
    "type": "charger",
-   "x": 350
+   "x": 720
   },
   {
    "at": 5100,
    "type": "grunts",
-   "x": 270,
-   "count": 12
+   "x": 540,
+   "count": 24
   },
   {
    "at": 5900,
@@ -94,25 +94,25 @@
   {
    "at": 6700,
    "type": "crate",
-   "x": 340,
-   "tier": 3,
-   "hp": 55
+   "x": 720,
+   "bonus": 200,
+   "hp": 80
   },
   {
    "at": 7500,
    "type": "shield",
-   "x": 180
+   "x": 360
   },
   {
    "at": 7650,
    "type": "shield",
-   "x": 360
+   "x": 720
   },
   {
    "at": 7900,
    "type": "grunts",
-   "x": 270,
-   "count": 12
+   "x": 540,
+   "count": 24
   },
   {
    "at": 8700,
@@ -129,17 +129,17 @@
   {
    "at": 9300,
    "type": "shooter",
-   "x": 125
+   "x": 190
   },
   {
    "at": 9300,
    "type": "shooter",
-   "x": 415
+   "x": 890
   },
   {
    "at": 9500,
    "type": "shield",
-   "x": 270
+   "x": 540
   },
   {
    "at": 10400,
@@ -149,20 +149,27 @@
     "value": -20
    },
    "right": {
-    "op": "add",
-    "value": 25
+    "op": "mul",
+    "value": 2
    }
   },
   {
    "at": 11000,
    "type": "grunts",
-   "x": 270,
-   "count": 12
+   "x": 360,
+   "count": 16
+  },
+  {
+   "at": 11000,
+   "type": "grunts",
+   "x": 720,
+   "count": 16
   }
  ],
  "boss": {
   "sprite": "boss_green.png",
-  "hp": 6000,
+  "hp": 90000,
+  "hp_per_soldier": 22,
   "patterns": [
    "slam",
    "summon"

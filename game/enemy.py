@@ -7,6 +7,7 @@ import math
 import random
 
 import assets
+import camera
 import config
 import fx
 import game_framework
@@ -160,7 +161,7 @@ class Shooter(Enemy):
     def behave(self, dt):
         sq = game_world.player
         self.cool -= dt
-        if sq and sq.is_active() and self.cool <= 0 and 250 < self.y < config.H - 40:
+        if sq and sq.is_active() and self.cool <= 0 and 250 < self.y < camera.view_h() - 40:
             dx, dy = sq.x - self.x, sq.y - self.y
             d = math.hypot(dx, dy) or 1
             sp = 270

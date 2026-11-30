@@ -18,6 +18,7 @@ class Fx:
         self.x, self.y = x, y
         self.life = self.max_life = life
         self.kw = kw
+        self.screen = kind in ('flash', 'banner')     # 화면 전체 효과는 카메라 줌과 무관
 
     def update(self):
         self.life -= game_framework.frame_time

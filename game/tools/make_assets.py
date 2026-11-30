@@ -9,7 +9,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets')
 os.makedirs(OUT, exist_ok=True)
@@ -265,55 +265,237 @@ def make_splitter():
     finish(img, 'enemy_splitter.png')
 
 
-# ---------------------------------------------------------------- 보스 (2프레임)
-def make_bosses():
-    make_boss('boss.png', CORAL, (255, 140, 120), RED_D)
-    make_boss('boss_green.png', (86, 176, 96), (136, 214, 138), (34, 96, 50))
-    make_boss('boss_blue.png', (92, 118, 214), (140, 166, 240), (40, 56, 130))
-    make_boss('boss_final.png', (112, 60, 140), (158, 98, 188), (60, 20, 80), crown=True)
+# ---------------------------------------------------------------- 보스 (2프레임): 스테이지가 갈수록 무섭게, 6은 귀여운 악마
+def poly(d, cx, cy, pts, fill, outline=NAVY, width=3, mirror=False):
+    """중심 기준 좌표의 다각형. mirror=True 면 좌우 대칭으로 두 번 그린다."""
+    for sx in ((-1, 1) if mirror else (1,)):
+        q = [((cx + sx * x) * SS, (cy + y) * SS) for x, y in pts]
+        d.polygon(q, fill=fill)
+        if outline:
+            d.line(q + [q[0]], fill=outline, width=width * SS, joint='curve')
 
 
-def make_boss(name, main, inner, spike, crown=False):
-    S = 220
-    img = canvas(S * 2, S)
+def oval(d, cx, cy, rx, ry, fill, outline=None, width=2):
+    d.ellipse([(cx - rx) * SS, (cy - ry) * SS, (cx + rx) * SS, (cy + ry) * SS],
+              fill=fill, outline=outline, width=width * SS if outline else 0)
+
+
+def stroke(d, cx, cy, pts, fill=NAVY, width=4):
+    d.line([((cx + x) * SS, (cy + y) * SS) for x, y in pts], fill=fill, width=width * SS, joint='curve')
+
+
+def teeth(d, cx, y, half, count, length, fill=(255, 255, 255)):
+    """입 가장자리의 이빨 줄. length<0 이면 위로 솟는다."""
+    step = half * 2 / count
+    for i in range(count):
+        x0 = -half + i * step
+        poly(d, cx, y, [(x0, 0), (x0 + step, 0), (x0 + step / 2, length)], fill, NAVY, 1)
+
+
+def glow(img, x, y, r, color, alpha=110):
+    """부드러운 빛무리."""
+    layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=color + (alpha,))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(r * SS * 0.35)))
+
+
+def boss_slime(img, d, cx, cy, f):
+    """1: 순한 슬라임."""
+    green, light = (92, 200, 130), (150, 232, 170)
+    squash = 6 if f else 0
+    oval(d, cx, cy + 12 + squash / 2, 84 + squash, 74 - squash / 2, green, NAVY, 4)
+    oval(d, cx, cy + 26, 62, 48, light)
+    oval(d, cx - 44, cy - 26, 14, 9, (220, 255, 230))
+    for sx in (-1, 1):
+        circ(d, cx + sx * 28, cy - 4, 17, 'white', NAVY, 3)
+        circ(d, cx + sx * 28, cy, 10, NAVY)
+        circ(d, cx + sx * 28 - 3, cy - 4, 4, 'white')
+    if f == 0:
+        stroke(d, cx, cy, [(-20, 32), (-10, 40), (0, 42), (10, 40), (20, 32)], width=5)
+    else:
+        oval(d, cx, cy + 42, 18, 16, NAVY)
+        oval(d, cx, cy + 49, 10, 7, CORAL)
+
+
+def boss_beast(img, d, cx, cy, f):
+    """2: 뿔 달린 성난 짐승."""
+    skin, light = (240, 140, 60), (255, 180, 100)
+    poly(d, cx, cy, [(38, -62), (66, -104), (74, -52)], (255, 236, 200), mirror=True)
+    circ(d, cx, cy + 6, 84, skin, NAVY, 4)
+    circ(d, cx, cy + 20, 58, light)
+    for sx in (-1, 1):
+        circ(d, cx + sx * 30, cy - 14, 16, 'white', NAVY, 3)
+        circ(d, cx + sx * 27, cy - 11, 7, NAVY)
+        stroke(d, cx, cy, [(sx * 54, -44), (sx * 10, -24)], width=9)
+    if f == 0:
+        rect(d, cx - 36, cy + 24, cx + 36, cy + 46, NAVY, 8)
+        teeth(d, cx, cy + 24, 32, 6, 11)
+    else:
+        rect(d, cx - 40, cy + 20, cx + 40, cy + 64, NAVY, 14)
+        circ(d, cx, cy + 54, 13, RED)
+        teeth(d, cx, cy + 20, 34, 6, 13)
+        teeth(d, cx, cy + 64, 24, 4, -10)
+
+
+def boss_fiend(img, d, cx, cy, f):
+    """3: 송곳니와 가시가 돋은 붉은 괴물."""
+    skin, dark = (190, 44, 52), (112, 18, 34)
+    for k in range(9):                                   # 등 가시
+        a = math.radians(-20 + k * 27.5) if k < 8 else math.radians(200)
+        r1 = 108 + (4 if f else 0)
+        poly(d, cx, cy, [(78 * math.cos(a - 0.2), 78 * math.sin(a - 0.2)), (r1 * math.cos(a), r1 * math.sin(a)),
+                         (78 * math.cos(a + 0.2), 78 * math.sin(a + 0.2))], dark)
+    poly(d, cx, cy, [(30, -66), (58, -86), (96, -108), (86, -70), (70, -40)], (60, 40, 50), mirror=True)
+    circ(d, cx, cy + 4, 82, skin, NAVY, 4)
+    poly(d, cx, cy, [(-62, -34), (0, -4), (62, -34), (40, -52), (0, -30), (-40, -52)], dark, None)
+    for sx in (-1, 1):                                   # 노란 눈, 세로 눈동자
+        poly(d, cx, cy, [(sx * 52, -30), (sx * 14, -8), (sx * 24, 8), (sx * 48, -2)], (255, 220, 40))
+        oval(d, cx + sx * 32, cy - 8, 4, 12, NAVY)
+    stroke(d, cx, cy, [(-6, 6), (-3, 14)], width=4)
+    stroke(d, cx, cy, [(6, 6), (3, 14)], width=4)
+    low = 70 if f else 52
+    poly(d, cx, cy, [(-54, 22), (-24, 28), (0, 24), (24, 28), (54, 22), (36, low), (0, low + 8), (-36, low)], NAVY)
+    teeth(d, cx, cy + 27, 32, 6, 11)
+    poly(d, cx, cy, [(30, 26), (46, 25), (36, 54)], 'white', width=2, mirror=True)      # 큰 송곳니
+    teeth(d, cx, cy + low + 4, 24, 5, -13)
+
+
+def boss_warlord(img, d, cx, cy, f):
+    """4: 철갑 투구를 쓴 흉터투성이 전쟁 괴수."""
+    skin, steel, steel_d = (64, 108, 74), (122, 130, 148), (66, 72, 92)
+    cy += 2
+    poly(d, cx, cy, [(60, -36), (108, -62), (104, -104), (84, -74), (46, -66)], (214, 206, 180), mirror=True)
+    for sx in (-1, 1):                                   # 어깨 갑옷과 징
+        poly(d, cx, cy, [(sx * 62, 18), (sx * 108, 6), (sx * 104, 62), (sx * 66, 74)], steel_d)
+        poly(d, cx, cy, [(sx * 92, 14), (sx * 108, -22), (sx * 106, 18)], steel)
+        circ(d, cx + sx * 88, cy + 40, 6, steel, NAVY, 2)
+    circ(d, cx, cy + 6, 80, skin, NAVY, 4)
+    poly(d, cx, cy, [(-80, -10), (-70, -50), (-34, -76), (0, -84), (34, -76), (70, -50), (80, -10),
+                     (46, -22), (14, -14), (8, 12), (-8, 12), (-14, -14), (-46, -22)], steel)
+    poly(d, cx, cy, [(-8, -82), (0, -110), (8, -82)], steel_d)
+    for x, y in ((-54, -40), (-26, -62), (26, -62), (54, -40)):
+        circ(d, cx + x, cy + y, 4, steel_d, NAVY, 1)
+    for sx in (-1, 1):                                   # 붉게 빛나는 눈
+        glow(img, cx + sx * 30, cy - 2, 22, (255, 40, 30), 190)
     d = ImageDraw.Draw(img)
-    for f in range(2):
-        ox = f * S
-        cx, cy = ox + S / 2, S / 2
-        # 등 가시
-        for k in range(8):
-            a = math.radians(k * 45 + 22)
-            r0, r1 = 88, 106 + (4 if f else 0)
-            p1 = (cx + r0 * math.cos(a - 0.22), cy + r0 * math.sin(a - 0.22))
-            p2 = (cx + r1 * math.cos(a), cy + r1 * math.sin(a))
-            p3 = (cx + r0 * math.cos(a + 0.22), cy + r0 * math.sin(a + 0.22))
-            d.polygon([(x * SS, y * SS) for x, y in (p1, p2, p3)], fill=spike, outline=NAVY)
-        circ(d, cx, cy, 92, main, NAVY, 4)
-        circ(d, cx, cy + 8, 70, inner)
-        # 눈
-        for sx in (-1, 1):
-            circ(d, cx + sx * 34, cy - 22, 19, 'white', NAVY, 3)
-            circ(d, cx + sx * 34, cy - 18, 9, NAVY)
-            d.line([(cx + sx * 56) * SS, (cy - 52) * SS, (cx + sx * 12) * SS, (cy - 36) * SS],
-                   fill=NAVY, width=7 * SS)
-        # 입
-        if f == 0:
-            rect(d, cx - 36, cy + 28, cx + 36, cy + 52, NAVY, 10)
-            for t in range(-3, 4):
-                d.polygon([(cx + t * 10 - 5) * SS, (cy + 28) * SS, (cx + t * 10 + 5) * SS, (cy + 28) * SS,
-                           (cx + t * 10) * SS, (cy + 40) * SS], fill='white')
-        else:
-            rect(d, cx - 40, cy + 24, cx + 40, cy + 66, NAVY, 14)
-            circ(d, cx, cy + 56, 14, RED)
-            for t in range(-3, 4):
-                d.polygon([(cx + t * 11 - 5) * SS, (cy + 24) * SS, (cx + t * 11 + 5) * SS, (cy + 24) * SS,
-                           (cx + t * 11) * SS, (cy + 38) * SS], fill='white')
-        if crown:                       # 최종 보스: 왕관
-            pts = [(-46, -66), (-52, -104), (-26, -84), (0, -110), (26, -84), (52, -104), (46, -66)]
-            d.polygon([((cx + x) * SS, (cy + y) * SS) for x, y in pts], fill=YELLOW, outline=NAVY)
-            for gx in (-24, 0, 24):
-                circ(d, cx + gx, cy - 74, 5, RED, NAVY, 1)
-    finish(img, name)
+    for sx in (-1, 1):
+        poly(d, cx, cy, [(sx * 50, -14), (sx * 14, 0), (sx * 20, 8), (sx * 46, 6)], (255, 70, 40), NAVY, 2)
+        circ(d, cx + sx * 30, cy, 3, (255, 240, 180))
+    stroke(d, cx, cy, [(44, -34), (22, 34)], (200, 90, 90), 4)       # 흉터
+    for k in range(4):
+        x, y = 40 - k * 5, -20 + k * 15
+        stroke(d, cx, cy, [(x - 7, y - 4), (x + 7, y + 4)], (200, 90, 90), 2)
+    low = 76 if f else 58
+    poly(d, cx, cy, [(-50, 28), (50, 28), (42, low), (18, low + 8), (-18, low + 8), (-42, low)], (24, 12, 20))
+    if f:
+        oval(d, cx, cy + 62, 20, 9, (150, 20, 20))
+    teeth(d, cx, cy + 28, 46, 7, 13, (230, 222, 190))
+    teeth(d, cx, cy + low + 2, 32, 5, -15, (230, 222, 190))
+    poly(d, cx, cy, [(46, low), (60, 18), (28, low + 4)], (240, 232, 200), width=2, mirror=True)   # 솟은 엄니
+    return d
+
+
+def boss_reaper(img, d, cx, cy, f):
+    """5: 불길에 휩싸인 세 눈의 해골 마왕."""
+    for k in range(11):                                  # 보랏빛 불길
+        a = math.radians(160 + k * 22)
+        r1 = 108 - (k % 2) * 14 + (5 if (k + f) % 2 else -3)
+        poly(d, cx, cy + 8, [(70 * math.cos(a - 0.3), 70 * math.sin(a - 0.3)), (r1 * math.cos(a), r1 * math.sin(a)),
+                             (70 * math.cos(a + 0.3), 70 * math.sin(a + 0.3))], (104, 24, 140), (40, 0, 60), 2)
+    glow(img, cx, cy + 6, 74, (150, 20, 190), 130)
+    d = ImageDraw.Draw(img)
+    poly(d, cx, cy, [(32, -58), (66, -66), (98, -108), (102, -62), (92, -30), (62, -26)], (30, 20, 34),
+         (150, 40, 60), 3, mirror=True)
+    bone, shade = (216, 206, 196), (160, 146, 150)
+    poly(d, cx, cy, [(-66, -28), (-50, -62), (-18, -76), (18, -76), (50, -62), (66, -28), (60, 12), (42, 28),
+                     (38, 46), (-38, 46), (-42, 28), (-60, 12)], bone, NAVY, 4)
+    for pts in ([(-40, -66), (-30, -46), (-38, -34), (-28, -20)], [(36, 8), (50, 18), (46, 30)],
+                [(8, -74), (14, -60), (6, -52)]):
+        stroke(d, cx, cy, pts, (80, 60, 70), 3)
+    for x, y in ((-32, -8), (32, -8), (0, -42)):         # 눈구멍 세 개
+        rx, ry = (21, 15) if y == -8 else (13, 11)
+        oval(d, cx + x, cy + y, rx, ry, (14, 4, 12))
+        glow(img, cx + x, cy + y, 17, (255, 20, 20), 235)
+        d = ImageDraw.Draw(img)
+        oval(d, cx + x, cy + y, 3.5, 7, (255, 200, 120))
+    for sx in (-1, 1):
+        stroke(d, cx, cy, [(sx * 62, -34), (sx * 12, -18)], (40, 20, 30), 6)
+    poly(d, cx, cy, [(0, 6), (-9, 22), (0, 18), (9, 22)], (30, 14, 24), None)
+    low = 86 if f else 66
+    poly(d, cx, cy, [(-46, 34), (-22, 40), (0, 34), (22, 40), (46, 34), (40, low), (16, low + 12), (0, low + 2),
+                     (-16, low + 12), (-40, low)], (26, 0, 10))
+    if f:
+        glow(img, cx, cy + 62, 24, (255, 60, 0), 210)
+        d = ImageDraw.Draw(img)
+    teeth(d, cx, cy + 40, 40, 7, 17, bone)
+    teeth(d, cx, cy + low + 3, 32, 6, -16, bone)
+    for sx in (-1, 1):
+        poly(d, cx, cy, [(sx * 40, low - 2), (sx * 56, low + 14), (sx * 30, low + 8)], shade, NAVY, 2)
+    return d
+
+
+def boss_devil(img, d, cx, cy, f, awake=False):
+    """6: 귀여운 악마. awake=True 는 2페이즈 모습(커진 날개, 빛무리, 장난기 가득한 표정)."""
+    body = (196, 64, 150) if awake else (176, 104, 220)
+    light = (255, 150, 205) if awake else (226, 180, 250)
+    wing = (96, 24, 76) if awake else (96, 60, 140)
+    horn = (255, 96, 96) if awake else (255, 130, 140)
+    if awake:
+        glow(img, cx, cy + 6, 74, (255, 60, 150), 170)
+        d = ImageDraw.Draw(img)
+    flap = -8 if f else 0
+    reach = 108 if awake else 100
+    top = -58 if awake else -36
+    poly(d, cx, cy, [(46, -2), (72, top + 8 + flap), (reach, top + flap), (reach - 4, 4 + flap),
+                     (reach - 20, -6 + flap), (reach - 24, 24 + flap / 2), (reach - 42, 12), (52, 34)],
+         wing, mirror=True)
+    stroke(d, cx, cy, [(34, 62), (76, 80), (92, 62)], body, 8)       # 꼬리
+    poly(d, cx, cy, [(82, 66), (96, 40), (106, 68), (94, 62)], horn)
+    poly(d, cx, cy, [(20, -52), (24, -68), (36, -80), (58, -96), (54, -76), (56, -60), (48, -44)], horn,
+         mirror=True)                                    # 작은 뿔
+    for sx in (-1, 1):                                   # 발
+        oval(d, cx + sx * 24, cy + 76, 17, 11, wing, NAVY, 3)
+    oval(d, cx, cy + 8, 68, 66, body, NAVY, 4)
+    oval(d, cx, cy + 40, 40, 26, light)
+    oval(d, cx - 36, cy - 38, 14, 8, light)
+    for sx in (-1, 1):                                   # 크고 반짝이는 눈
+        ex, ey = cx + sx * 28, cy - 6
+        oval(d, ex, ey, 18, 21, 'white', NAVY, 3)
+        oval(d, ex, ey + 3, 12, 15, (190, 30, 90) if awake else (70, 30, 110))
+        oval(d, ex, ey + 5, 6, 8, NAVY)
+        circ(d, ex - 4, ey - 4, 5, 'white')
+        circ(d, ex + 5, ey + 9, 2.5, 'white')
+        oval(d, cx + sx * 48, cy + 20, 10, 6, (255, 120, 160))      # 볼터치
+        brow = [(sx * 44, -42), (sx * 16, -31)] if awake else [(sx * 42, -35), (sx * 18, -31)]
+        stroke(d, cx, cy, brow, width=5)
+    if f == 0:
+        stroke(d, cx, cy, [(-22, 24), (-10, 33), (0, 35), (10, 33), (22, 24)], width=4)
+        poly(d, cx, cy, [(6, 34), (16, 31), (12, 45)], 'white', width=2)             # 덧니
+    else:
+        poly(d, cx, cy, [(-24, 25), (24, 25), (18, 42), (6, 51), (-6, 51), (-18, 42)], NAVY)
+        oval(d, cx, cy + 44, 10, 6, (255, 110, 120))
+        poly(d, cx, cy, [(8, 25), (18, 25), (13, 37)], 'white', None)
+        poly(d, cx, cy, [(-18, 25), (-8, 25), (-13, 37)], 'white', None)
+    stroke(d, cx, cy, [(-98, 72), (-88, -2)], (70, 40, 70), 6)       # 삼지창
+    stroke(d, cx, cy, [(-102, -12), (-88, -2), (-74, -14)], horn, 5)
+    for tip in ([(-102, -12), (-104, -34)], [(-88, -2), (-90, -32)], [(-74, -14), (-70, -34)]):
+        stroke(d, cx, cy, tip, horn, 5)
+    oval(d, cx - 91, cy + 24, 11, 11, body, NAVY, 3)                 # 손
+    return d
+
+
+def make_bosses():
+    designs = (('boss_1.png', boss_slime), ('boss_2.png', boss_beast), ('boss_3.png', boss_fiend),
+               ('boss_4.png', boss_warlord), ('boss_5.png', boss_reaper), ('boss_devil.png', boss_devil),
+               ('boss_devil2.png', lambda *a: boss_devil(*a, awake=True)))
+    S = 220
+    for name, design in designs:
+        sheet = Image.new('RGBA', (S * 2 * SS, S * SS), (0, 0, 0, 0))
+        for f in range(2):
+            frame = canvas(S, S)
+            design(frame, ImageDraw.Draw(frame), S / 2, S / 2, f)
+            sheet.paste(frame, (f * S * SS, 0))
+        finish(sheet, name)
 
 
 # ---------------------------------------------------------------- 총알 / 게이트 / 효과
@@ -370,7 +552,7 @@ def make_misc():
     # 단색 1x1 (HP 바 / 검은 반투명 막)
     for name, col in (('px_white.png', (255, 255, 255, 255)), ('px_black.png', (0, 0, 0, 255)),
                       ('px_red.png', CORAL + (255,)), ('px_green.png', (90, 220, 120, 255)),
-                      ('px_yellow.png', YELLOW + (255,))):
+                      ('px_yellow.png', YELLOW + (255,)), ('px_purple.png', (170, 60, 220, 255))):
         Image.new('RGBA', (4, 4), col).save(os.path.join(OUT, name))
 
 
@@ -497,7 +679,7 @@ STAGE_INTRO = {
     3: '새 적: 원거리형 · 연속 게이트',
     4: '새 적: 방패병 · 단단하다!',
     5: '새 적: 폭탄병 · 멀리서 터뜨려라',
-    6: '새 적: 분열병 · 최종 보스',
+    6: '새 적: 분열병 · 악마 보스',
 }
 
 
@@ -529,6 +711,9 @@ def make_texts():
     text_png('t_merge_help.png', [('50명 = 기관총병 1명 · 2500명 = 레이저 로봇 1대', GRAY)], 19, stroke=2)
     text_png('t_boss.png', [('보스 등장!', PINK)], 44, stroke=3)
     text_png('t_boss_final.png', [('최종 보스 등장!', PINK)], 44, stroke=3)
+    text_png('t_phase2.png', [('PHASE 2', (255, 90, 150)), ('다리가 길어진다!', CREAM)], 46, stroke=3)
+    text_png('t_warn_hell.png', [('지옥불! 초록 칸으로 피하세요', YELLOW)], 28, stroke=3)
+    text_png('t_warn_wall.png', [('탄막 벽! 틈을 따라 가세요', YELLOW)], 28, stroke=3)
     text_png('t_rage.png', [('보스가 분노했다!', PINK)], 32, stroke=3)
     text_png('t_warn_slam.png', [('내려찍기! 피하세요', YELLOW)], 24, stroke=3)
     text_png('t_warn_fan.png', [('탄막 공격!', YELLOW)], 24, stroke=3)

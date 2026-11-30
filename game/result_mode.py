@@ -2,9 +2,9 @@
 from pico2d import (clear_canvas, update_canvas, get_events,
                     SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_m)
 
+import camera
 import config
 import game_framework
-import game_world
 import save_data
 import sound
 import ui
@@ -99,7 +99,7 @@ def update():
 def draw():
     W, H = config.W, config.H
     clear_canvas()
-    game_world.render()                       # 마지막 장면을 배경으로 남겨 둔다
+    camera.render_scene()                     # 마지막 장면을 배경으로 남겨 둔다
     ui.draw_img('px_black.png', W / 2, H / 2, W, H, alpha=0.72)
     if kind == 'clear':
         ui.draw_img('t_allclear.png' if stage >= config.LAST_STAGE else 't_clear.png', W / 2, 660)

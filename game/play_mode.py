@@ -3,6 +3,7 @@ from pico2d import (clear_canvas, update_canvas, get_events,
                     SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP,
                     SDLK_ESCAPE, SDLK_r, SDLK_m, SDLK_p, SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_d)
 
+import camera
 import config
 import fx
 import game_framework
@@ -29,6 +30,7 @@ events = []
 event_i = 0
 keys = set()
 dragging = False
+drag_x = 0                  # 드래그 중인 마우스의 화면 x
 paused = False
 pause_menu = None
 boss_spawned = False
@@ -53,6 +55,7 @@ def init():
     boss = None
     boss_spawned = boss_arrival_sent = boss_dead_sent = False
 
+    camera.reset(cfg.get('theme', 'day'))
     game_world.add_object(Bridge(cfg.get('theme', 'day')), 0)
     squad = Squad(save_data.start_soldiers())
     game_world.player = squad
@@ -106,10 +109,12 @@ def handle_events():
         elif e.type == SDL_MOUSEBUTTONDOWN:
             start_drag(e.x)
         elif e.type == SDL_MOUSEMOTION and dragging:
-            squad.target_x = e.x
+            move_drag(e.x)
         elif e.type == SDL_MOUSEBUTTONUP:
             stop_drag()
     if not paused:
+        if dragging:
+            squad.target_x = camera.to_world_x(drag_x)    # 줌이 바뀌어도 마우스 아래로
         left = bool(keys & {SDLK_LEFT, SDLK_a})
         right = bool(keys & {SDLK_RIGHT, SDLK_d})
         squad.dir = int(right) - int(left)
@@ -118,7 +123,13 @@ def handle_events():
 def start_drag(x):
     global dragging
     dragging = True
-    squad.target_x = x
+    move_drag(x)
+
+
+def move_drag(x):
+    global drag_x
+    drag_x = x
+    squad.target_x = camera.to_world_x(x)
 
 
 def stop_drag():
@@ -157,7 +168,7 @@ def spawn_events():
 
 
 def spawn(ev):
-    y = config.H + 60
+    y = camera.view_h() + 60
     t = ev['type']
     hp_scale = enemy_hp_scale()
     if t == 'gates':
@@ -215,6 +226,7 @@ def update():
     if paused:
         return
     dt = game_framework.frame_time
+    camera.update(dt)
     game_world.distance += game_world.scroll_speed * dt
     spawn_events()
 
@@ -264,7 +276,7 @@ def end_stage(cleared):
 
 def draw():
     clear_canvas()
-    game_world.render()
+    camera.render_scene()
     if paused:
         ui.draw_img('px_black.png', config.W / 2, config.H / 2, config.W, config.H, alpha=0.65)
         ui.draw_img('t_pause.png', config.W / 2, 470)

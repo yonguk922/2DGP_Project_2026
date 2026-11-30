@@ -1,5 +1,6 @@
 """병사의 탄(권총탄·기관총탄) / 적의 탄."""
 import assets
+import camera
 import config
 import game_framework
 import game_world
@@ -19,7 +20,7 @@ class Bullet:
 
     def update(self):
         self.y += self.vy * game_framework.frame_time
-        if self.y > config.H + 20:
+        if self.y > camera.view_h() + 20:
             game_world.remove_object(self)
 
     def draw(self):
@@ -46,7 +47,7 @@ class EnemyBullet:
         dt = game_framework.frame_time
         self.x += self.vx * dt
         self.y += (self.vy - game_world.scroll_speed) * dt
-        if self.y < -30 or self.y > config.H + 80 or self.x < -30 or self.x > config.W + 30:
+        if self.y < -30 or self.y > camera.view_h() + 80 or self.x < -30 or self.x > config.W + 30:
             game_world.remove_object(self)
 
     def draw(self):

@@ -74,7 +74,7 @@ STAGES = {
             grunts(7400, L, 16), grunts(7500, R, 16),
             gates(8300, add(12), add(-10)),
         ],
-        'boss': {'sprite': 'boss.png', 'hp': 7000, 'hp_per_soldier': 16, 'patterns': ['slam'], 'cooldown': 1.6,
+        'boss': {'sprite': 'boss_1.png', 'hp': 7000, 'hp_per_soldier': 16, 'patterns': ['slam'], 'cooldown': 1.6,
                  'slam_base': 8, 'slam_ratio': 0.10},
     },
     2: {  # 위험한 게이트(−, ÷) 증가, 돌진형, 강화된 중간 보스
@@ -93,7 +93,7 @@ STAGES = {
             gates(8300, div(2), add(18)),
             charger(9000, C), grunts(9200, C, 16),
         ],
-        'boss': {'sprite': 'boss.png', 'hp': 15000, 'hp_per_soldier': 18, 'patterns': ['slam'], 'cooldown': 1.0,
+        'boss': {'sprite': 'boss_2.png', 'hp': 15000, 'hp_per_soldier': 18, 'patterns': ['slam'], 'cooldown': 1.0,
                  'slam_base': 10, 'slam_ratio': 0.14},
     },
     3: {  # 원거리형, 연속 게이트, 쏴서 뒤집기
@@ -113,7 +113,7 @@ STAGES = {
             gates(9600, add(-10), add(18)),
             shooter(10200, 'R'), grunts(10300, L, 16),
         ],
-        'boss': {'sprite': 'boss_green.png', 'hp': 32000, 'hp_per_soldier': 20, 'patterns': ['slam', 'fan'], 'cooldown': 1.2,
+        'boss': {'sprite': 'boss_3.png', 'hp': 32000, 'hp_per_soldier': 20, 'patterns': ['slam', 'fan'], 'cooldown': 1.2,
                  'slam_base': 10, 'slam_ratio': 0.14, 'fan_count': 6},
     },
     4: {  # 방패병: 단단한 적을 쏘면서 피하기
@@ -134,7 +134,7 @@ STAGES = {
             gates(10400, add(-20), mul(2)),
             grunts(11000, L, 16), grunts(11000, R, 16),
         ],
-        'boss': {'sprite': 'boss_green.png', 'hp': 90000, 'hp_per_soldier': 22, 'patterns': ['slam', 'summon'], 'cooldown': 1.1,
+        'boss': {'sprite': 'boss_4.png', 'hp': 90000, 'hp_per_soldier': 22, 'patterns': ['slam', 'summon'], 'cooldown': 1.1,
                  'slam_base': 12, 'slam_ratio': 0.15, 'summon': ['grunt']},
     },
     5: {  # 폭탄병: 멀리서 터뜨려 연쇄 폭발
@@ -156,10 +156,10 @@ STAGES = {
             gates(10700, add(-30), mul(2)),
             shield(11400, L), shooter(11500, 'R'),
         ],
-        'boss': {'sprite': 'boss_blue.png', 'hp': 160000, 'hp_per_soldier': 22, 'patterns': ['fan', 'slam', 'summon'], 'cooldown': 1.1,
+        'boss': {'sprite': 'boss_5.png', 'hp': 160000, 'hp_per_soldier': 22, 'patterns': ['fan', 'slam', 'summon'], 'cooldown': 1.1,
                  'slam_base': 12, 'slam_ratio': 0.15, 'fan_count': 7, 'summon': ['grunt', 'bomber', 'grunt']},
     },
-    6: {  # 모든 요소 총동원 + 분열병, 최종 보스(패턴 3개)
+    6: {  # 모든 요소 총동원 + 분열병, 최종 보스(악마, 2페이즈)
         'theme': 'night', 'speed': 240, 'enemy_hp': 2.0, 'hp_ramp': 18.0, 'boss_at': 13600,
         'events': [
             gates(500, add(-10), add(10)),
@@ -178,9 +178,11 @@ STAGES = {
             charger(11100, L), charger(11200, R), bomber(11400, C), splitter(11700, C),
             gates(12500, add(30), div(2)),
         ],
-        'boss': {'sprite': 'boss_final.png', 'final': True, 'hp': 350000, 'hp_per_soldier': 24,
+        'boss': {'sprite': 'boss_devil.png', 'final': True, 'hp': 70000, 'hp_per_soldier': 12,
                  'patterns': ['slam', 'fan', 'summon'], 'cooldown': 1.0,
-                 'slam_base': 12, 'slam_ratio': 0.16, 'fan_count': 7, 'summon': ['grunt', 'charger', 'grunt']},
+                 'slam_base': 12, 'slam_ratio': 0.16, 'fan_count': 7, 'summon': ['grunt', 'charger', 'grunt'],
+                 'phase2': {'sprite': 'boss_devil2.png', 'hp_mult': 2.2, 'cooldown': 0.8, 'speed': 1.2, 'fan_count': 9,
+                            'patterns': ['wall', 'hell', 'fan', 'hell', 'summon', 'wall', 'slam']}},
     },
 }
 

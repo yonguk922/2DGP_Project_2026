@@ -54,10 +54,12 @@ def update():
                 o.update()
 
 
-def render():
+def render(screen=None):
+    """screen=None: 모두 / False: 세계의 오브젝트만 / True: 화면에 고정된 UI만 (screen 속성이 True)."""
     for layer in layers:
         for o in layer:
-            o.draw()
+            if screen is None or getattr(o, 'screen', False) == screen:
+                o.draw()
 
 
 def objects_in(depth):

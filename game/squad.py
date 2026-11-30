@@ -3,6 +3,7 @@ import math
 import random
 
 import assets
+import camera
 import config
 import fx
 import game_framework
@@ -21,7 +22,6 @@ DRAG_SPEED = 1500.0
 HIT_RATIO = 0.65        # 판정 크기 = 부대 반지름 × 이 비율 (가장자리를 스치는 탄은 피한 것으로)
 HIT_MAX = 62            # 부대가 아무리 커져도 판정은 이보다 커지지 않는다 (탄을 피할 수 있게)
 MAX_FALLEN = 10         # 한 번에 보여 주는 쓰러지는 병사 수
-HITTABLE_Y = 780
 
 
 # ---------------------------------------------------------------- 상태
@@ -325,7 +325,7 @@ class Squad:
             if o._removed:
                 continue
             left, bottom, right, top = o.get_bb()
-            if right < bx - half or left > bx + half or top < by or bottom > HITTABLE_Y:
+            if right < bx - half or left > bx + half or top < by or bottom > camera.view_h() - 20:
                 continue
             if getattr(o, 'is_enemy', False):
                 o.hurt(damage)
@@ -344,7 +344,7 @@ class Squad:
         boss = game_world.boss
         flicker = 1.0 + 0.18 * math.sin(self.laser_t * 70)
         for bx, by in self.beams():
-            top = config.H
+            top = camera.view_h()
             if boss and boss.arrived():
                 left, bottom, right, _ = boss.get_bb()
                 if left <= bx <= right:

@@ -167,7 +167,7 @@
   }
  ],
  "boss": {
-  "sprite": "boss_green.png",
+  "sprite": "boss_4.png",
   "hp": 90000,
   "hp_per_soldier": 22,
   "patterns": [

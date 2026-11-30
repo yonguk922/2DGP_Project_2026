@@ -214,10 +214,10 @@
   }
  ],
  "boss": {
-  "sprite": "boss_final.png",
+  "sprite": "boss_devil.png",
   "final": true,
-  "hp": 350000,
-  "hp_per_soldier": 24,
+  "hp": 70000,
+  "hp_per_soldier": 12,
   "patterns": [
    "slam",
    "fan",
@@ -231,6 +231,22 @@
    "grunt",
    "charger",
    "grunt"
-  ]
+  ],
+  "phase2": {
+   "sprite": "boss_devil2.png",
+   "hp_mult": 2.2,
+   "cooldown": 0.8,
+   "speed": 1.2,
+   "fan_count": 9,
+   "patterns": [
+    "wall",
+    "hell",
+    "fan",
+    "hell",
+    "summon",
+    "wall",
+    "slam"
+   ]
+  }
  }
 }

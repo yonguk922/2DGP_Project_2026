@@ -32,6 +32,8 @@ hide_lattice()
 import game_framework, game_world, play_mode, result_mode, save_data, sound, title_mode
 import ending_mode, stage_mode, upgrade_mode
 from gate import Gate, FLIP_HITS, TRIPLE_HITS
+import boss as boss_module
+import camera
 
 save_data.PATH = os.path.join(tempfile.gettempdir(), 'test_save.pickle')
 save_data.LEGACY_PATH = os.path.join(tempfile.gettempdir(), 'test_save_legacy.json')
@@ -109,6 +111,10 @@ def _bot(sq):
     if boss and boss.arrived() and boss.state_name() == 'Warn' and boss.pattern == 'slam':
         slam = boss.warn_x
 
+    safe = None                                            # 지옥불: 안전한 칸으로
+    if boss and boss.arrived() and boss.state_name() == 'Warn' and boss.pattern == 'hell':
+        safe = boss_module.lane_x(boss.safe_lane)
+
     def score(x):
         hits = set()
         for step_no in range(1, 17):
@@ -122,9 +128,13 @@ def _bot(sq):
             overlap = boss.SLAM_W / 2 + sq.radius() * 0.9 - abs(x - slam)
             if overlap > 0:
                 danger += 5 + overlap / 50
+        if safe is not None and abs(x - safe) > boss_module.LANE_W / 2 - 15:
+            danger += 8 + abs(x - safe) / 100
         return danger * 2000 + abs(x - target)
 
     margin = min(sq.radius() * 0.75, 110)
+    if safe is not None:
+        target = safe
     xs = [x for x in range(int(config.BRIDGE_L + margin), int(config.BRIDGE_R - margin) + 1, 25) if lo <= x <= hi]
     if lo <= target <= hi:
         xs.append(max(config.BRIDGE_L + margin, min(config.BRIDGE_R - margin, target)))
@@ -176,6 +186,12 @@ def run_stage(n, shots=True, max_sec=200):
             take('mg', counts['mg'] >= 8 and counts['robot'] == 0 and frame % 30 == 0)
             take('robot', counts['robot'] >= 1 and sq.laser_on() and frame % 11 == 0)
             take('robot2', counts['robot'] >= 2 and sq.laser_on() and frame % 11 == 0)
+            if b and n == config.LAST_STAGE:
+                take('shift', b.state_name() == 'Shift' and b.t > 1.5)
+                take('p2_idle', b.phase == 2 and b.state_name() == 'Cooldown')
+                take('p2_hell', b.phase == 2 and b.pattern == 'hell' and b.state_name() == 'Warn' and b.t > 0.4)
+                take('p2_fire', b.phase == 2 and b.pattern == 'hell' and b.state_name() == 'Attack' and b.t > 0.12)
+                take('p2_wall', b.phase == 2 and b.pattern == 'wall' and b.state_name() == 'Attack' and b.t > 2.2)
             if b and b.arrived():
                 take('boss_warn', b.state_name() == 'Warn' and b.pattern == 'slam' and b.t > 0.3)
                 take('boss_fan', b.pattern == 'fan' and b.state_name() == 'Attack' and b.t > 0.9)
@@ -376,8 +392,30 @@ def flow():
     play_mode.events.clear()
     step(150)
     shot('ui_final_boss')
-    game_world.boss.hp = 0.5
-    step(300)
+    boss = game_world.boss
+    assert camera.zoom == 1.0 and boss.phase == 1
+    first_hp = boss.max_hp
+    boss.damage(10 ** 12)                              # 1페이즈의 HP 를 다 깎으면 죽지 않고 변신
+    assert boss.hp == 0 and boss.state_name() == 'Shift'
+    boss.damage(10 ** 12)
+    assert not boss.is_dying(), '전환 중에는 무적'
+    step(100)
+    shot('ui_shift')
+    step(150)
+    assert boss.phase == 2 and camera.zoom == camera.MIN_ZOOM and camera.view_h() > config.H * 1.3
+    assert boss.y > 750, '다리가 길어져 보스가 멀어진다'
+    assert boss.max_hp > first_hp * 2 and boss.hp > boss.max_hp * 0.9, (boss.hp, boss.max_hp)
+    shot('ui_phase2')
+    play_mode.squad.set_count(10 ** 6)                 # 마우스 위치는 줄어든 화면에 맞게 변환
+    push(K.SDL_MOUSEBUTTONDOWN, x=600, y=700)
+    step(60)
+    assert abs(play_mode.squad.x - camera.to_world_x(600)) < 5, (play_mode.squad.x, camera.to_world_x(600))
+    push(K.SDL_MOUSEBUTTONUP, x=600, y=700)
+    step()
+    print('  ok 2페이즈 전환 · 줌 · 마우스')
+    boss.hp = 0.5
+    boss.damage(1)
+    step(150)
     at(result_mode, '최종 보스 처치')
     step(60)
     key(K.SDLK_RETURN)
